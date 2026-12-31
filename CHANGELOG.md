@@ -2,6 +2,25 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
+## [0.8.5] - 2026-12-31
+
+### Added
+- Choose when to check for updates with `update.check`. Keep `startup` (default), use `after_model` to check while the model loads, or choose `disabled` to skip checks.
+- Model downloads now show progress, speed, and time remaining in the terminal. The tray shows “Model: Downloading...” during transfers.
+
+### Changed
+- Faster startup and model switching by loading cached Whisper models without contacting Hugging Face.
+- Upgraded CTranslate2 from 4.7.1 to 4.9.5.
+  - Smaller NVIDIA setup, with downloads down from about 1.2 GB to 560 MB.
+  - Faster Whisper timestamp processing and improved Intel CPU performance.
+  - Broader GPU support, including NVIDIA RTX 50-series and additional AMD Radeon GPUs.
+  - Improved Windows GPU stability during shutdown.
+  - Automatic restoration of AMD acceleration after updates on supported systems.
+
+### Fixed
+- Failed model switches keep the previous model selected for the next launch.
+- Ctrl+C now releases the model before shutdown and limits how long Windows waits for GPU cleanup.
+
 ## [0.8.4] - 2026-11-04
 
 ### Added

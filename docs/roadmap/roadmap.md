@@ -5,8 +5,6 @@
 
 - As a *user* I want **configurable extra hotkeys that stop any recording, paste the transcript, and send a chosen key instead of Enter** so I can intercept Tab during recording and simulate Tab after pasting to queue a message in Codex without interrupting or steering the current conversation.
 
-1. **Upgrade CTranslate2 to [4.8.2](https://github.com/OpenNMT/CTranslate2/releases/tag/v4.8.2)** — update matching ROCm wheels;
-
 ## Bugs
 - **CUDA version forward-compatibility** - onboarding GPU detection doesn't recognize newer CUDA versions (e.g. CUDA 13.x), and CTranslate2 requires `cublas64_12.dll` which isn't present when only CUDA 13+ is installed. Workaround: manually copy CUDA 12 cuBLAS/cuDNN libs into CUDA 13 bin directory. Need to detect newer CUDA versions and guide users to install the required CUDA 12 compatibility libs
 - **Silent close when already running** - `.exe` users see the app instantly close with no message when another instance is already running

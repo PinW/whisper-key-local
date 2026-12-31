@@ -1,5 +1,6 @@
 # Whisper Key - Completed Stories
 
+- As a *user* I want **CTranslate2 4.9.5 with matching ROCm wheels** so I can use the updated transcription engine on AMD GPUs.
 - As a *user* I want **a progress bar for Whisper model downloads** so I can see how much has downloaded and whether the transfer is still moving.
 - As a *developer* I want **Codex project instructions and skills** so Codex can follow project conventions and run the existing workflows
 - As a *user* I want an optional **"transcription complete" sound** so I get an audible cue when the result is ready ([#35](https://github.com/PinW/whisper-key-local/pull/35))
