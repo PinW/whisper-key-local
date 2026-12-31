@@ -9,14 +9,17 @@ On first launch, Whisper Key detects your GPU and offers to install the required
 ```
 🖥️ System check...
    ✓ Detected NVIDIA GeForce RTX 4070
-   ✗ NVIDIA CUDA runtime not found
+   ✓ CTranslate2 4.9.5 (CUDA)
+   ✗ Cannot load cublas64_12.dll: [WinError 126] The specified module could not be found.
+   ✗ Cannot load cublasLt64_12.dll: [WinError 126] The specified module could not be found.
+   Check the CUDA 12 cuBLAS installation, even with a newer toolkit.
 
   ┌─────────────────────────────────────────────────────────┐
   │ GPU acceleration available                              │
   │ Use NVIDIA GeForce RTX 4070 for fast transcription?     │
   │                                                         │
-  │ [1] Setup GPU, install CUDA                             │
-  │     1.2 GB download, 1.8 GB disk space                  │
+  │ [1] Setup GPU, install CUDA 12 libraries                │
+  │     560 MB download, 790 MB disk space                  │
   │                                                         │
   │ [2] Skip for now                                        │
   │     Use CPU transcription for this session              │
@@ -44,34 +47,35 @@ Note: `cuda` applies to both [NVIDIA](#nvidia-cuda) and [AMD](#amd--rdna-2-rocm)
 
 **Requirements:** NVIDIA GPU with CUDA support (GTX 900 series or newer)
 
+Whisper Key needs CUDA 12 cuBLAS even if CUDA 13 is installed. Keep your newer toolkit and install the CUDA 12 libraries alongside it. The [official CTranslate2 wheels](https://github.com/OpenNMT/CTranslate2/pull/2296) no longer require a separate cuDNN installation.
+
 ### Option A: pip packages (simplest)
 
+Run this in the Python environment that runs Whisper Key. For the Windows executable, use automatic setup.
+
 ```
-pip install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12 nvidia-cudnn-cu12
+pip install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12
 ```
 
 ### Option B: CUDA Toolkit installer
 
-Install CUDA Toolkit 12 (CUDA 13 is not yet supported by faster-whisper):
+Install CUDA Toolkit 12 if you prefer a system-wide installation.
 ```
 winget install Nvidia.CUDA --version 12.9
 ```
 Or download from [nvidia.com/cuda-downloads](https://developer.nvidia.com/cuda-downloads)
 
-Then verify with `nvidia-smi`, set `device: cuda` and `compute_type: float16`, and restart Whisper Key.
+Restart Whisper Key and transcribe a short recording. The CUDA version in `nvidia-smi` shows driver support. It cannot confirm that Whisper Key can load `cublas64_12.dll` and `cublasLt64_12.dll`.
 
 ## AMD — RDNA 2+ (ROCm)
 
 **Requirements:** AMD GPU with RDNA 2 or newer (RX 6000, 7000, 9000 series)
 
-First, install the ROCm prerequisites using **one** of these two methods:
+Automatic setup installs ROCm 7.2 and the official CTranslate2 4.9.5 ROCm wheel for your Python version. A fresh setup downloads about 1.2 GB and uses 3.7 GB on disk. The [wheel mirror](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.9.5) serves individual files from the [upstream archive](https://github.com/OpenNMT/CTranslate2/releases/tag/v4.9.5).
 
-#### Method A: HIP SDK 7.1 installer
+**Upgrading an existing installation** — If an update replaces your AMD wheel with the default PyPI wheel, choose “Install CTranslate2 for ROCm” on startup. This downloads about 22 MB and keeps the existing ROCm runtime and precision settings. Skipping uses CPU for that session.
 
-1. Install [HIP SDK 7.1](https://www.amd.com/en/developer/resources/rocm-hub/hip-sdk.html)
-2. **DLL fix required:** HIP 7.1 renamed `hipblas.dll` to `libhipblas.dll`, which CTranslate2 doesn't recognize. Go to the ROCm bin folder (e.g. `C:\Program Files\AMD\ROCm\7.1\bin`), find `libhipblas.dll`, and copy it as `hipblas.dll` in the same folder.
-
-#### Method B: ROCm SDK via pip (HIP 7.2)
+### Manual ROCm 7.2 installation
 
 **Prerequisite:** [AMD Adrenalin 26.1.1](https://www.amd.com/en/resources/support-articles/release-notes/RN-RAD-WIN-26-1-1.html) graphics driver or newer
 
@@ -91,26 +95,22 @@ pipx runpip whisper-key-local install --no-cache-dir `
     https://repo.radeon.com/rocm/windows/rocm-rel-7.2/rocm-7.2.0.dev0.tar.gz
 ```
 
-Then install the ROCm CTranslate2 wheel:
-
-### Portable exe
-
-Run `whisper-key.exe` and follow the [automatic GPU setup](#automatic-setup-recommended).
+Then install the ROCm CTranslate2 wheel matching your Python version. The examples use standard Python 3.13.
 
 ### pip
 
-1. Install the ROCm CTranslate2 wheel matching your Python version from [ctranslate2-rocm-wheels](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.7.1-rocm72):
+1. Install the ROCm CTranslate2 wheel matching your Python version from [ctranslate2-rocm-wheels](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.9.5):
    ```
-   pip install ctranslate2-4.7.1-cp313-cp313-win_amd64.whl --force-reinstall --no-deps
+   pip install ctranslate2-4.9.5-cp313-cp313-win_amd64.whl --force-reinstall --no-deps
    ```
 2. Set `device: cuda` and `compute_type: float16`
 3. Restart Whisper Key
 
 ### pipx
 
-1. Install the ROCm CTranslate2 wheel into the pipx venv from [ctranslate2-rocm-wheels](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.7.1-rocm72):
+1. Install the ROCm CTranslate2 wheel into the pipx venv from [ctranslate2-rocm-wheels](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.9.5):
    ```
-   pipx runpip whisper-key-local install ctranslate2-4.7.1-cp313-cp313-win_amd64.whl --force-reinstall --no-deps
+   pipx runpip whisper-key-local install ctranslate2-4.9.5-cp313-cp313-win_amd64.whl --force-reinstall --no-deps
    ```
 2. Set `device: cuda` and `compute_type: float16`
 3. Restart Whisper Key

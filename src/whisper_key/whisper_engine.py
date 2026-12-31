@@ -5,8 +5,6 @@ from pathlib import Path
 from typing import Optional, Callable
 
 import numpy as np
-from faster_whisper import WhisperModel
-from faster_whisper.utils import download_model
 from huggingface_hub.errors import LocalEntryNotFoundError
 
 
@@ -51,6 +49,8 @@ class WhisperEngine:
         if Path(source).is_dir():
             return source
 
+        from faster_whisper.utils import download_model
+
         try:
             snapshot = Path(download_model(source, local_files_only=True))
         except LocalEntryNotFoundError:
@@ -64,6 +64,8 @@ class WhisperEngine:
         return str(snapshot)
 
     def _create_model(self, model_key: str, progress_callback=None):
+        from faster_whisper import WhisperModel
+
         source = self._get_model_source(model_key)
         cached_path = self._cached_model_path(source)
         if progress_callback:
