@@ -174,7 +174,7 @@ class SystemTray:
             is_model_loading = app_state.get('model_loading', False)
 
             auto_paste_enabled = self.config_manager.get_setting('clipboard', 'auto_paste')
-            current_model = self.config_manager.get_setting('whisper', 'model')
+            current_model = app_state['model']
 
             model_sub_menu_items = self._build_model_menu_items(current_model, is_model_loading)
 
@@ -271,7 +271,6 @@ class SystemTray:
             success = self.state_manager.request_model_change(model_key)
 
             if success:
-                self.config_manager.update_user_setting('whisper', 'model', model_key)
                 self.refresh_menu()
             else:
                 self.logger.warning(f"Request to change model to {model_key} was not accepted")

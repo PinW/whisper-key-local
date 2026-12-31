@@ -28,7 +28,7 @@ class WhisperEngineTests(unittest.TestCase):
 
         (self.snapshot / 'vocabulary.txt').rename(self.snapshot / 'vocabulary.json')
         ready = threading.Event()
-        engine.change_model('large', lambda message: ready.set() if message == 'Model ready!' else None)
+        engine.change_model('large', on_complete=lambda error: ready.set() if error is None else None)
         self.assertTrue(ready.wait(2))
         self.download.assert_called_with('large', local_files_only=True)
         self.assertEqual(self.model.call_count, 2)

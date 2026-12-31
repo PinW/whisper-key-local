@@ -34,7 +34,6 @@ class WhisperEngine:
         self.registry = model_registry
 
         self._loading_thread = None
-        self._progress_callback = None
         self._model_lock = threading.Lock()
         self._closed = False
 
@@ -94,15 +93,11 @@ class WhisperEngine:
             self.logger.error(f"Failed to load Whisper model: {e}")
             raise
     
-    def _load_model_async(self,
-                          new_model_key: str,
-                          progress_callback: Optional[Callable[[str], None]] = None):
+    def _load_model_async(self, new_model_key, progress_callback, on_complete):
         def _background_loader():
             try:
                 if progress_callback:
                     progress_callback("Checking model cache...")
-
-                old_model_key = self.model_key
                 self.logger.info(f"Loading Whisper model: {new_model_key} (async)")
                 new_model = self._create_model(new_model_key, progress_callback)
                 with self._model_lock:
@@ -110,29 +105,23 @@ class WhisperEngine:
                         return
                     self.model = new_model
                     self.model_key = new_model_key
+            except Exception as error:
+                self.logger.error(f"Failed to load Whisper model async: {error}")
+                if on_complete:
+                    on_complete(error)
+            else:
                 self.logger.info(f"Whisper model [{new_model_key}] loaded successfully (async)")
-
-                if progress_callback:
-                    progress_callback("Model ready!")
-
-            except Exception as e:
-                self.model_key = old_model_key
-                self.logger.error(f"Failed to load Whisper model async: {e}")
-                if progress_callback:
-                    progress_callback(f"Failed to load model: {e}")
-                raise
+                if on_complete:
+                    on_complete(None)
             finally:
                 self._loading_thread = None
-                self._progress_callback = None
 
-        if self._loading_thread and self._loading_thread.is_alive():
-            self.logger.warning("Model loading already in progress, ignoring new request")
-            return
-        
-        self._progress_callback = progress_callback
+        if self.is_loading():
+            raise RuntimeError("Model loading already in progress")
+
         self._loading_thread = threading.Thread(target=_background_loader, daemon=True)
         self._loading_thread.start()
-    
+
     def is_loading(self) -> bool:
         return self._loading_thread is not None and self._loading_thread.is_alive()
 
@@ -208,13 +197,13 @@ class WhisperEngine:
     
     def change_model(self,
                      new_model_key: str,
-                     progress_callback: Optional[Callable[[str], None]] = None):
-        
+                     progress_callback: Optional[Callable[[str], None]] = None,
+                     on_complete: Optional[Callable[[Optional[Exception]], None]] = None):
         if self._closed:
             return
         if new_model_key == self.model_key:
-            if progress_callback:
-                progress_callback("Model already loaded")
+            if on_complete:
+                on_complete(None)
             return
-        
-        self._load_model_async(new_model_key, progress_callback)
+
+        self._load_model_async(new_model_key, progress_callback, on_complete)

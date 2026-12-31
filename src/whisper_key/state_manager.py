@@ -301,6 +301,7 @@ class StateManager:
                 "recording": self.audio_recorder.get_recording_status(),
                 "processing": self.is_processing,
                 "model_loading": self.is_model_loading,
+                "model": self.whisper_engine.model_key,
             }
     
     def manual_transcribe_test(self, duration_seconds: int = 5):
@@ -395,22 +396,28 @@ class StateManager:
         self.clipboard_manager.update_auto_paste(value)
 
     def _execute_model_change(self, new_model_key: str):
-        def progress_callback(message: str):
-            if "ready" in message.lower() or "already loaded" in message.lower():
+        def on_complete(error):
+            try:
+                if error is not None:
+                    print(f"❌ Failed to change model: {error}")
+                    return
                 print(f"✅ Successfully switched to [{new_model_key}] model")
+                self.config_manager.update_user_setting('whisper', 'model', new_model_key)
+            except Exception as save_error:
+                self.logger.error(f"Failed to save model selection: {save_error}")
+                print(f"⚠️ Could not save model selection: {save_error}")
+            finally:
                 self.set_model_loading(False)
-            elif "failed" in message.lower():
-                print(f"❌ Failed to change model: {message}")
-                self.set_model_loading(False)
-            else:
-                print(f"🔄 {message}")
-                self.set_model_loading(True)
-        
+
         try:
             self.set_model_loading(True)
             print(f"🔄 Switching to [{new_model_key}] model...")
             
-            self.whisper_engine.change_model(new_model_key, progress_callback)
+            self.whisper_engine.change_model(
+                new_model_key,
+                progress_callback=lambda message: print(f"🔄 {message}"),
+                on_complete=on_complete,
+            )
             
         except Exception as e:
             self.logger.error(f"Failed to initiate model change: {e}")
