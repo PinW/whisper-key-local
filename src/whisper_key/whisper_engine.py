@@ -1,10 +1,13 @@
 import logging
 import time
 import threading
+from pathlib import Path
 from typing import Optional, Callable
 
 import numpy as np
 from faster_whisper import WhisperModel
+from faster_whisper.utils import download_model
+from huggingface_hub.errors import LocalEntryNotFoundError
 
 
 class WhisperEngine:
@@ -42,30 +45,44 @@ class WhisperEngine:
             return self.registry.get_source(model_key)
         return model_key
 
-    def _is_model_cached(self, model_key: str = None) -> bool:
-        if model_key is None:
-            model_key = self.model_key
-        if self.registry:
-            return self.registry.is_model_cached(model_key)
-        return False
+    def _cached_model_path(self, source: str) -> Optional[str]:
+        if Path(source).is_dir():
+            return source
+
+        try:
+            snapshot = Path(download_model(source, local_files_only=True))
+        except LocalEntryNotFoundError:
+            return None
+
+        required_files = ("model.bin", "config.json", "tokenizer.json")
+        if not all((snapshot / filename).is_file() for filename in required_files):
+            return None
+        if not any((snapshot / filename).is_file() for filename in ("vocabulary.json", "vocabulary.txt")):
+            return None
+        return str(snapshot)
+
+    def _create_model(self, model_key: str, progress_callback=None):
+        source = self._get_model_source(model_key)
+        cached_path = self._cached_model_path(source)
+        if progress_callback:
+            progress_callback("Loading cached model..." if cached_path else "Downloading model...")
+        elif not cached_path:
+            print("Downloading model, this may take a few minutes....")
+
+        model = WhisperModel(
+            cached_path or source,
+            device=self.device,
+            compute_type=self.compute_type
+        )
+        if not cached_path and not progress_callback:
+            print("\n")
+        return model
 
     def _load_model(self):
         try:
             print(f"🧠 Loading Whisper AI model [{self.model_key}]...")
 
-            was_cached = self._is_model_cached()
-            if not was_cached:
-                print("Downloading model, this may take a few minutes....")
-
-            model_source = self._get_model_source(self.model_key)
-            self.model = WhisperModel(
-                model_source,
-                device=self.device,
-                compute_type=self.compute_type
-            )
-
-            if not was_cached:
-                print("\n")  # Workaround for download status bar misplacement
+            self.model = self._create_model(self.model_key)
 
             print(f"   ✓ Whisper model [{self.model_key}] ready!")
             device_label = "GPU" if self.device == "cuda" else "CPU"
@@ -84,24 +101,8 @@ class WhisperEngine:
                     progress_callback("Checking model cache...")
 
                 old_model_key = self.model_key
-                was_cached = self._is_model_cached(new_model_key)
-
-                if progress_callback:
-                    if was_cached:
-                        progress_callback("Loading cached model...")
-                    else:
-                        progress_callback("Downloading model...")
-
                 self.logger.info(f"Loading Whisper model: {new_model_key} (async)")
-
-                model_source = self._get_model_source(new_model_key)
-                new_model = WhisperModel(
-                    model_source,
-                    device=self.device,
-                    compute_type=self.compute_type
-                )
-                self.model = new_model
-
+                self.model = self._create_model(new_model_key, progress_callback)
                 self.model_key = new_model_key
                 self.logger.info(f"Whisper model [{new_model_key}] loaded successfully (async)")
 
