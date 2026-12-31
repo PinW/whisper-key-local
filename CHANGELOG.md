@@ -2,6 +2,30 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
+## [0.8.6] - 2026-12-31
+
+### Added
+- Whisper Key now warns at startup if a dependency is missing or has the wrong version. The warning shows the installed and required versions without prompting for changes.
+
+### Fixed
+- Windows updates launched through `whisper-key.exe` or `wk.exe` could fail with `WinError 32` and leave files missing. The updater now waits for Whisper Key to close, installs in a separate window, then restarts the app.
+
+### One-time upgrade for existing Windows pip and pipx users
+
+If you installed 0.8.5 or earlier with pip or pipx, **close Whisper Key completely** and run the matching command in PowerShell. If an update already failed and the tray icon or sounds disappeared, follow the same steps.
+
+**pip** (use the Python environment where you installed Whisper Key)
+```powershell
+python -m pip install --upgrade whisper-key-local
+```
+
+**pipx**
+```powershell
+pipx upgrade whisper-key-local
+```
+
+Start Whisper Key again with `whisper-key` or `wk`. From 0.8.6 onward you can use the built-in updater. These steps only apply to Windows pip and pipx installations.
+
 ## [0.8.5] - 2026-12-31
 
 ### Added
