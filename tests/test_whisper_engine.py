@@ -50,3 +50,34 @@ class WhisperEngineTests(unittest.TestCase):
         WhisperEngine(model_key=str(self.snapshot))
         self.download.assert_not_called()
         self.model.assert_called_once_with(str(self.snapshot), device='cpu', compute_type='int8')
+
+    def test_close_releases_model_and_blocks_new_loads(self):
+        engine = WhisperEngine(model_key=str(self.snapshot))
+        engine.close()
+        engine.change_model('large')
+        self.assertIsNone(engine.model)
+        self.assertFalse(engine.is_loading())
+        self.download.assert_not_called()
+
+    def test_switch_finishing_after_close_cannot_restore_model(self):
+        engine = WhisperEngine(model_key=str(self.snapshot))
+        loading = threading.Event()
+        finish = threading.Event()
+
+        def load_model(*args, **kwargs):
+            loading.set()
+            finish.wait(3)
+            return Mock()
+
+        self.model.side_effect = load_model
+        engine.change_model('large')
+        try:
+            self.assertTrue(loading.wait(2))
+            loader = engine._loading_thread
+            engine.close()
+        finally:
+            finish.set()
+        loader.join(2)
+        self.assertFalse(loader.is_alive())
+        self.assertIsNone(engine.model)
+        self.assertEqual(engine.model_key, str(self.snapshot))

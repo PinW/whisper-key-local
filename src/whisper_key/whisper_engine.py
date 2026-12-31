@@ -35,6 +35,8 @@ class WhisperEngine:
 
         self._loading_thread = None
         self._progress_callback = None
+        self._model_lock = threading.Lock()
+        self._closed = False
 
         self.vad_manager = vad_manager
 
@@ -102,8 +104,12 @@ class WhisperEngine:
 
                 old_model_key = self.model_key
                 self.logger.info(f"Loading Whisper model: {new_model_key} (async)")
-                self.model = self._create_model(new_model_key, progress_callback)
-                self.model_key = new_model_key
+                new_model = self._create_model(new_model_key, progress_callback)
+                with self._model_lock:
+                    if self._closed:
+                        return
+                    self.model = new_model
+                    self.model_key = new_model_key
                 self.logger.info(f"Whisper model [{new_model_key}] loaded successfully (async)")
 
                 if progress_callback:
@@ -129,11 +135,17 @@ class WhisperEngine:
     
     def is_loading(self) -> bool:
         return self._loading_thread is not None and self._loading_thread.is_alive()
+
+    def close(self):
+        with self._model_lock:
+            self._closed = True
+            self.model = None
     
 
     def transcribe_audio(self,
                          audio_data: np.ndarray) -> Optional[str]:
-        if self.model is None:
+        model = self.model
+        if model is None:
             return None
         
         if audio_data is None or len(audio_data) == 0:
@@ -167,7 +179,7 @@ class WhisperEngine:
             if self.hotwords:
                 transcribe_kwargs["hotwords"] = self.hotwords
 
-            segments, info = self.model.transcribe(audio_data, **transcribe_kwargs)
+            segments, info = model.transcribe(audio_data, **transcribe_kwargs)
             
             transcribed_text = ""
             for segment in segments:
@@ -198,10 +210,11 @@ class WhisperEngine:
                      new_model_key: str,
                      progress_callback: Optional[Callable[[str], None]] = None):
         
+        if self._closed:
+            return
         if new_model_key == self.model_key:
             if progress_callback:
                 progress_callback("Model already loaded")
             return
         
         self._load_model_async(new_model_key, progress_callback)
-    
