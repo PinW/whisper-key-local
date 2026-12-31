@@ -271,7 +271,7 @@ class StateManager:
 
             if pending_model:
                 self.logger.info(f"Executing pending model change to: {pending_model}")
-                print(f"🔄 Processing complete, now switching to [{pending_model}] model...")
+                print(f"↪ Processing complete, now switching to [{pending_model}] model...")
                 self._execute_model_change(pending_model)
                 self._pending_model_change = None
 
@@ -418,7 +418,7 @@ class StateManager:
 
         try:
             self.set_model_loading(True)
-            print(f"🔄 Switching to [{new_model_key}] model...")
+            print(f"↪ Switching to [{new_model_key}] model...")
             
             self.whisper_engine.change_model(
                 new_model_key,
