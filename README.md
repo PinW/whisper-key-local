@@ -177,6 +177,16 @@ Default path for transcription models (via HuggingFace):
 - **Windows:** `%USERPROFILE%\.cache\huggingface\hub\`
 - **macOS:** `~/.cache/huggingface/hub/`
 
+## Uninstall
+
+Close Whisper Key first.
+
+- **Windows EXE** — In PowerShell, run `.\whisper-key.exe self remove` from the EXE's folder, then delete the EXE. Use `.\whisper-key-hideable.exe` instead for the hideable version.
+- **pipx** — `pipx uninstall whisper-key-local`
+- **pip** — `python -m pip uninstall whisper-key-local`
+
+Settings, logs, and cached models remain on disk. Other apps may share the model cache.
+
 ## Contributing
 
 Check the [roadmap](docs/roadmap/roadmap.md) for planned features and see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. Please open an issue before starting work on new features.
