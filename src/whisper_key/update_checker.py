@@ -33,47 +33,57 @@ def is_newer(latest, current):
         return False
 
 
-def check_for_updates(config_manager, test_mode=False):
-    version = get_version()
-    is_dev = version.endswith("-dev") or test_mode
-
-    latest = fetch_latest_version()
-    compare_version = version.replace("-dev", "") if version.endswith("-dev") else version
-    if not latest or not is_newer(latest, compare_version):
-        return
-
-    if is_dev:
-        print(f"   ** Update available: {version} -> {latest} (git pull to update)")
-        return
-
-    update_config = config_manager.get_update_config()
-
-    if update_config.get('mode') == 'auto':
-        run_update(latest)
-        return
-
-    choice = prompt_choice("Update available: {} -> {}".format(version, latest), [
+def prompt_for_update(version, latest):
+    return prompt_choice(f"Update available: {version} -> {latest}", [
         ("Update now", "Downloads and installs the update"),
         ("Always keep up-to-date", "Update now and auto-install future updates"),
         ("Not now", "Skip for this session"),
     ])
 
-    if choice == UPDATE_NOW:
-        run_update(latest)
-    elif choice == ALWAYS_UPDATE:
+
+def preview_update(version):
+    current = version.removesuffix('-dev')
+    prefix, patch_number = current.rsplit('.', 1)
+    print("Update preview only. No installation or settings changes.")
+    prompt_for_update(current, f"{prefix}.{int(patch_number) + 1}")
+
+
+def install_available_update(config_manager, latest, test_mode=False) -> bool:
+    version = get_version()
+    is_dev = version.endswith("-dev") or test_mode
+
+    compare_version = version.replace("-dev", "") if version.endswith("-dev") else version
+    if not latest or not is_newer(latest, compare_version):
+        return False
+
+    if is_dev:
+        print(f"   ** Update available: {version} -> {latest} (git pull to update)")
+        return False
+
+    update_config = config_manager.get_update_config()
+
+    if update_config.get('mode') == 'auto':
+        return run_update(latest)
+
+    choice = prompt_for_update(version, latest)
+    if choice == ALWAYS_UPDATE:
         config_manager.update_user_setting('update', 'mode', 'auto')
-        run_update(latest)
-    else:
-        print()
+    if choice in (UPDATE_NOW, ALWAYS_UPDATE):
+        return run_update(latest)
+    print()
+    return False
 
 
-def run_update(version):
+def run_update(version) -> bool:
     print(f"\n{BOLD_GREEN}Whisper Key {version} available. Downloading and installing update...{RESET}\n")
     result = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "whisper-key-local"])
     if result.returncode != 0:
         print(f"\n{BOLD_RED}Update failed. Please try again later.{RESET}\n")
-        return
+        return False
+    return True
 
+
+def restart_after_update(version):
     restart_or_exit(
         f"\n{BOLD_GREEN}Whisper Key {version} installed. Restarting...{RESET}\n",
         f"\n{BOLD_GREEN}Whisper Key {version} installed. Please relaunch the app.{RESET}\n",

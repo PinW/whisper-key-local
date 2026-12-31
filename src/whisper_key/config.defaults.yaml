@@ -337,9 +337,9 @@ console: # Console Window Management (whisper-key-hideable.exe only)
     start_hidden: false
 
 update: # Update Settings
-    # How to handle available updates
-    # "prompt" = ask user before updating
-    # "auto" = update silently without asking
+    # startup | after_model (faster, checks while loading) | disabled
+    check: startup
+    # prompt | auto
     mode: prompt
 
 onboarding: # First-run setup state (managed automatically)

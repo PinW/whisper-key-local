@@ -11,6 +11,7 @@ import os
 import signal
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from .platform import IS_WINDOWS, app, permissions, console
 from .config_manager import ConfigManager
@@ -31,7 +32,7 @@ from .streaming_manager import StreamingManager
 from .voice_commands import VoiceCommandManager
 from .hardware_detection import detect_and_print as detect_hardware
 from .onboarding import check_gpu
-from .update_checker import check_for_updates
+from .update_checker import fetch_latest_version, install_available_update, preview_update, restart_after_update
 from .utils import get_user_app_data_path, get_version
 
 def setup_logging(config_manager: ConfigManager):
@@ -244,13 +245,17 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--test', action='store_true', help='Run as separate test instance')
+    version = get_version()
+    parser.set_defaults(simulate_update=False)
+    if version.endswith('-dev'):
+        parser.add_argument('--simulate-update', action='store_true', help='Preview the update prompt after model loading')
     args = parser.parse_args()
 
     instance_name = "WhisperKeyLocal_test" if args.test else "WhisperKeyLocal"
     mutex_handle = guard_against_multiple_instances(instance_name)
 
     mode_label = " [TEST]" if args.test else ""
-    print(f"Starting Whisper Key [{get_version()}]{mode_label}...")
+    print(f"Starting Whisper Key [{version}]{mode_label}...")
     
     shutdown_event = threading.Event()
     setup_signal_handlers(shutdown_event)
@@ -267,7 +272,12 @@ def main():
         logger = logging.getLogger(__name__)
         setup_exception_handler()
 
-        check_for_updates(config_manager, test_mode=args.test)
+        update_check = 'disabled' if args.simulate_update else config_manager.get_update_config()['check']
+        if update_check == 'startup':
+            latest = fetch_latest_version()
+            if install_available_update(config_manager, latest, test_mode=args.test):
+                restart_after_update(latest)
+                return
 
         whisper_config = config_manager.get_whisper_config()
         audio_config = config_manager.get_audio_config()
@@ -291,7 +301,22 @@ def main():
         )
         vad_manager = setup_vad(vad_config)
         streaming_manager = setup_streaming(streaming_config, model_registry)
-        whisper_engine = setup_whisper_engine(whisper_config, vad_manager, model_registry, config_manager)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending_update = executor.submit(fetch_latest_version) if update_check == 'after_model' else None
+            whisper_engine = setup_whisper_engine(whisper_config, vad_manager, model_registry, config_manager)
+
+        if shutdown_event.is_set():
+            return
+        if args.simulate_update:
+            preview_update(version)
+        elif pending_update:
+            latest = pending_update.result()
+            if install_available_update(config_manager, latest, test_mode=args.test):
+                close_whisper_engine(whisper_engine)
+                whisper_engine = None
+                restart_after_update(latest)
+                return
+
         streaming_manager.initialize()
         clipboard_manager = setup_clipboard_manager(clipboard_config)
         audio_feedback = setup_audio_feedback(audio_feedback_config)

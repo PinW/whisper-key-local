@@ -166,7 +166,8 @@ Delete this file and restart app to reset to defaults.
 | **Console** |||
 | `console.start_hidden` | `false` | Hide console after startup (whisper-key-hideable.exe only) |
 | **Update** |||
-| `update.mode` | `prompt` | prompt or auto |
+| `update.check` | `startup` | `startup` before loading, `after_model` checks in parallel and prompts after loading (faster), or `disabled` |
+| `update.mode` | `prompt` | `prompt` before installing or `auto` to install automatically |
 | **Voice Commands** |||
 | `voice_commands.enabled` | `true` | Enable voice command mode |
 

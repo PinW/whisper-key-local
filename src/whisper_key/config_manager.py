@@ -427,6 +427,14 @@ def _resolve_hotkey_conflicts(config, default_config, stop_key, auto_send_key, r
 
 
 def validate_config(config, default_config, logger):
+    for path, choices in (
+        ('update.check', ('startup', 'after_model', 'disabled')),
+        ('update.mode', ('prompt', 'auto')),
+    ):
+        value = _get_config_value_at_path(config, path)
+        if value not in choices:
+            _set_to_default(config, default_config, path, value, logger)
+
     _validate_numeric_range(config, default_config, 'audio.max_duration', logger, min_val=0)
 
     source_mode = _get_config_value_at_path(config, 'audio.source')
