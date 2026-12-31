@@ -5,13 +5,14 @@ setup_portaudio_path()
 setup_nvidia_dll_path()
 
 import argparse
+import faulthandler
 import logging
 import os
 import signal
 import sys
 import threading
 
-from .platform import app, permissions, console
+from .platform import IS_WINDOWS, app, permissions, console
 from .config_manager import ConfigManager
 from .audio_recorder import AudioRecorder
 from .audio_devices import AudioDeviceManager
@@ -213,6 +214,18 @@ def setup_hotkey_listener(hotkey_config, state_manager, voice_commands_enabled=T
         recording_mode=hotkey_config.get('recording_mode', 'toggle')
     )
 
+def close_whisper_engine(engine: WhisperEngine):
+    if not IS_WINDOWS or engine.device != 'cuda':
+        engine.close()
+        return
+
+    faulthandler.dump_traceback_later(5, exit=True)
+    try:
+        engine.close()
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
 def shutdown_app(hotkey_listener: HotkeyListener, state_manager: StateManager, logger: logging.Logger):
     try:
         if hotkey_listener and hotkey_listener.is_active():
@@ -244,6 +257,7 @@ def main():
     
     hotkey_listener = None
     state_manager = None
+    whisper_engine = None
     logger = None
     
     try:
@@ -339,7 +353,11 @@ def main():
         print(f"Error occurred: {e}")
         
     finally:
-        shutdown_app(hotkey_listener, state_manager, logger)
+        try:
+            shutdown_app(hotkey_listener, state_manager, logger)
+        finally:
+            if whisper_engine is not None:
+                close_whisper_engine(whisper_engine)
 
 if __name__ == "__main__":
     main()
