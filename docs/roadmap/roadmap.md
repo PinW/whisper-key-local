@@ -3,12 +3,15 @@
 
 ## Next
 
+- As a *user* I want **a progress bar for Whisper model downloads** so I can see how much has downloaded and whether the transfer is still moving.
+
+- As a *user* I want **configurable extra hotkeys that stop any recording, paste the transcript, and send a chosen key instead of Enter** so I can intercept Tab during recording and simulate Tab after pasting to queue a message in Codex without interrupting or steering the current conversation.
+
 1. **Upgrade CTranslate2 to [4.8.2](https://github.com/OpenNMT/CTranslate2/releases/tag/v4.8.2)** — update matching ROCm wheels;
 
 ## Bugs
 - **CUDA version forward-compatibility** - onboarding GPU detection doesn't recognize newer CUDA versions (e.g. CUDA 13.x), and CTranslate2 requires `cublas64_12.dll` which isn't present when only CUDA 13+ is installed. Workaround: manually copy CUDA 12 cuBLAS/cuDNN libs into CUDA 13 bin directory. Need to detect newer CUDA versions and guide users to install the required CUDA 12 compatibility libs
 - **Silent close when already running** - `.exe` users see the app instantly close with no message when another instance is already running
-- **No download progress shown** - HuggingFace model download doesn't display any state or progress to the user
 - **Ctrl+C doesn't work after HuggingFace download** - shutdown signal not caught
 - **(macOS) System freezes on transcription** - needs verification
 - **(macOS) Stop hotkey requires double-press** - remapping stop hotkey to Ctrl requires pressing it twice to stop recording. Default Fn key also conflicts with macOS language keyboard toggle
@@ -30,7 +33,7 @@
 - As a *user*, I want **terminal colors and styling** so the CLI feels modern like coding tools (Claude Code, lazygit)
 - As a *user*, I want **terminal settings control** so I can change settings interactively without editing YAML
   - As a *user* I want **language selection in CLI** so I can switch transcription language without editing YAML
-- As a *user*, I want **wrapped model downloading** so I see a clean progress display and get helpful error messages instead of raw HuggingFace output (symlink errors, cluttered progress bars)
+- As a *user* I want **clear error messages when a model download fails** so I know how to resolve issues such as missing symlink permissions.
 
 ### CLI
 - As a *user* I want a **short command alias (`wk`)** in `[project.scripts]` so I can launch the app by typing `wk` instead of `whisper-key`
