@@ -1,11 +1,12 @@
 import sys
 
-from faster_whisper.utils import _MODELS
 from huggingface_hub import snapshot_download
 from huggingface_hub.utils import tqdm
 
 
 def download_whisper_model(source: str) -> str:
+    from faster_whisper.utils import _MODELS
+
     repo_id = source if "/" in source else _MODELS.get(source)
     if not repo_id:
         raise ValueError(f"Unknown Whisper model: {source}")

@@ -68,14 +68,25 @@ def setup_nvidia_dll_path():
     site_dirs = list(site.getsitepackages())
     site_dirs.append(site.getusersitepackages())
 
-    nvidia_bin_dirs = []
-    for site_dir in site_dirs:
-        for bin_dir in sorted(Path(site_dir).glob('nvidia/*/bin')):
-            if bin_dir.is_dir() and str(bin_dir) not in nvidia_bin_dirs:
-                nvidia_bin_dirs.append(str(bin_dir))
+    bin_dirs = [
+        directory
+        for site_dir in site_dirs
+        for directory in sorted(Path(site_dir).glob('nvidia/*/bin'))
+    ]
+    bin_dirs.extend(
+        Path(value) / 'bin' for name, value in os.environ.items()
+        if value and (name == 'CUDA_PATH' or name.startswith('CUDA_PATH_V12_'))
+    )
 
-    if nvidia_bin_dirs:
-        os.environ['PATH'] = os.pathsep.join(nvidia_bin_dirs) + os.pathsep + os.environ.get('PATH', '')
+    directories = [
+        str(directory)
+        for bin_dir in bin_dirs
+        for directory in (bin_dir, bin_dir / 'x86_64', bin_dir / 'x64')
+        if directory.is_dir()
+    ]
+    if directories:
+        directories.extend(os.environ.get('PATH', '').split(os.pathsep))
+        os.environ['PATH'] = os.pathsep.join(dict.fromkeys(filter(None, directories)))
 
 def restart_or_exit(message_restart, message_exit):
     pyapp_exe = os.environ.get('PYAPP', '')

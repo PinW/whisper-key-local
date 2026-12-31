@@ -31,7 +31,7 @@ from .model_registry import ModelRegistry
 from .streaming_manager import StreamingManager
 from .voice_commands import VoiceCommandManager
 from .hardware_detection import detect_and_print as detect_hardware
-from .onboarding import check_gpu
+from .onboarding import check_gpu, restore_amd_wheel
 from .update_checker import fetch_latest_version, install_available_update, preview_update, restart_after_update
 from .utils import get_user_app_data_path, get_version
 
@@ -186,7 +186,10 @@ def check_auto_paste_permission_for_startup(auto_paste_enabled, config_manager, 
     return True
 
 def run_gpu_onboarding(config_manager, whisper_config):
-    gpu_status = config_manager.config.get('onboarding', {}).get('gpu', 'pending')
+    onboarding = config_manager.config.get('onboarding', {})
+    gpu_status = onboarding.get('gpu', 'pending')
+    if gpu_status == 'complete' and onboarding.get('gpu_class') == 'amd_rdna2+' and whisper_config['device'] == 'cuda':
+        return restore_amd_wheel(whisper_config)
     if gpu_status != 'pending':
         return whisper_config
     gpu_class, gpu_name, ct2_works = detect_hardware(whisper_config['device'])

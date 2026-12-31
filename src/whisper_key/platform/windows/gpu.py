@@ -6,17 +6,14 @@ import logging
 import os
 import pathlib
 import re
-import site
 import subprocess
-
-import win32con
 
 logger = logging.getLogger(__name__)
 
 _NO_WINDOW = {'creationflags': 0x08000000}
 
 _GPU_REQUIREMENTS = {
-    'nvidia': {'runtime_name': 'CUDA', 'runtime_version': (12,), 'ct2_variant': 'cuda'},
+    'nvidia': {'ct2_variant': 'cuda'},
     'amd_rdna2+': {'runtime_name': 'HIP', 'runtime_version': (7, 2), 'ct2_variant': 'rocm'},
     'amd_rdna1': {'runtime_name': 'HIP', 'runtime_version': (6, 2), 'ct2_variant': 'rocm', 'ct2_custom': True},
 }
@@ -33,21 +30,16 @@ def detect_and_print(configured_device):
     gpu_class = _classify_gpu(gpu_vendor, gpu_name)
     reqs = _GPU_REQUIREMENTS.get(gpu_class)
 
-    runtime_version = None
-    if gpu_vendor == 'nvidia':
-        runtime_version = _find_cuda_runtime()
-        if runtime_version:
-            _status(f"   ✓ NVIDIA CUDA {runtime_version} runtime available")
-        else:
-            _status("   ✗ NVIDIA CUDA runtime not found", 'warning')
-    elif gpu_vendor == 'amd':
+    if gpu_vendor == 'amd':
         runtime_version = _find_rocm_runtime()
         if runtime_version:
             _status(f"   ✓ AMD HIP {runtime_version} runtime available")
+            if reqs:
+                _check_runtime_compatibility(reqs, runtime_version)
         else:
             _status("   ✗ AMD HIP runtime not found", 'warning')
 
-    ct2_variant = _detect_ct2_variant()
+    ct2_variant = detect_ct2_variant()
     ct2_version, ct2_is_custom = _detect_ct2_version()
     if ct2_variant != 'not_installed':
         variant_label = {'cuda': 'CUDA', 'rocm': 'ROCm'}.get(ct2_variant, ct2_variant)
@@ -62,19 +54,13 @@ def detect_and_print(configured_device):
         expected = 'ROCm' if reqs['ct2_variant'] == 'rocm' else 'CUDA'
         actual = 'ROCm' if ct2_variant == 'rocm' else 'CUDA'
         _status(f"   ✗ GPU requires {expected} CTranslate2, found {actual}", 'warning')
-    elif reqs.get('ct2_custom') and not ct2_is_custom:
+        return (gpu_class, gpu_name, False)
+    if reqs.get('ct2_custom') and not ct2_is_custom:
         _status(f"   ✗ {gpu_name} requires custom CTranslate2 wheel", 'warning')
-
-    if not runtime_version:
-        _status(f"   ✗ {reqs['runtime_name']} runtime required for GPU acceleration", 'warning')
-    else:
-        _check_runtime_compatibility(reqs, runtime_version)
 
     ct2_works = _test_ct2_gpu(ct2_variant)
     if ct2_works:
         _status("   ✓ GPU acceleration available")
-    else:
-        _status("   ✗ GPU acceleration test failed", 'warning')
 
     return (gpu_class, gpu_name, ct2_works)
 
@@ -143,54 +129,22 @@ def _detect_amd_gpu() -> str | None:
     return None
 
 
-def _find_cuda_runtime() -> str | None:
-    search_dirs = []
-
-    cuda_path = os.environ.get('CUDA_PATH')
-    if cuda_path:
-        search_dirs.append(os.path.join(cuda_path, 'bin'))
-
-    for sp in site.getsitepackages():
-        search_dirs.append(os.path.join(sp, 'nvidia', 'cuda_runtime', 'bin'))
-
-    search_dirs.extend(os.environ.get('PATH', '').split(os.pathsep))
-
-    for search_dir in search_dirs:
-        for dll_path in glob.glob(os.path.join(search_dir, 'cudart64_*.dll')):
-            version = _get_cuda_version_from_dll(dll_path)
-            if version:
-                return version
-
-    return None
-
-
-def _get_cuda_version_from_dll(dll_path: str) -> str | None:
-    try:
-        cudart = ctypes.CDLL(dll_path)
-        cudart.cudaRuntimeGetVersion.restype = ctypes.c_int
-        cudart.cudaRuntimeGetVersion.argtypes = [ctypes.POINTER(ctypes.c_int)]
-        version = ctypes.c_int(0)
-        if cudart.cudaRuntimeGetVersion(ctypes.byref(version)) == 0:
-            v = version.value
-            major = v // 1000
-            minor = (v % 1000) // 10
-            return f"{major}.{minor}"
-    except OSError:
-        pass
-    return None
+def has_compatible_rocm_runtime() -> bool:
+    version = _find_rocm_runtime()
+    return bool(version and _check_runtime_compatibility(_GPU_REQUIREMENTS['amd_rdna2+'], version))
 
 
 def _find_rocm_runtime() -> str | None:
     search_dirs = []
 
+    spec = importlib.util.find_spec('_rocm_sdk_core')
+    if spec and spec.submodule_search_locations:
+        search_dirs.append(os.path.join(spec.submodule_search_locations[0], 'bin'))
+
     for var in ('HIP_PATH', 'HIP_DIR'):
         hip_path = os.environ.get(var)
         if hip_path:
             search_dirs.append(os.path.join(hip_path, 'bin'))
-
-    spec = importlib.util.find_spec('_rocm_sdk_core')
-    if spec and spec.submodule_search_locations:
-        search_dirs.append(os.path.join(spec.submodule_search_locations[0], 'bin'))
 
     search_dirs.append(r'C:\Windows\System32')
     search_dirs.extend(os.environ.get('PATH', '').split(os.pathsep))
@@ -295,13 +249,12 @@ def _parse_pe_imports(dll_path: pathlib.Path) -> list[str]:
         return imports
 
 
-def _detect_ct2_variant() -> str:
-    try:
-        import ctranslate2
-    except ImportError:
+def detect_ct2_variant() -> str:
+    spec = importlib.util.find_spec('ctranslate2')
+    if not spec or not spec.origin:
         return 'not_installed'
 
-    dll_path = pathlib.Path(ctranslate2.__file__).parent / 'ctranslate2.dll'
+    dll_path = pathlib.Path(spec.origin).with_name('ctranslate2.dll')
     if not dll_path.exists():
         return 'cuda'
 
@@ -343,33 +296,27 @@ def _can_load_cuda_dll(dll_name: str) -> bool:
         # winmode=0 searches PATH like ctranslate2's lazy cuBLAS load; the default ignores PATH
         ctypes.CDLL(dll_name, winmode=0)
         return True
-    except OSError:
-        pass
-
-    cuda_path = os.environ.get('CUDA_PATH')
-    if not cuda_path:
-        return False
-    try:
-        ctypes.CDLL(os.path.join(cuda_path, 'bin', dll_name), winmode=win32con.LOAD_WITH_ALTERED_SEARCH_PATH)
-        return True
-    except OSError:
+    except OSError as error:
+        _status(f"   ✗ Cannot load {dll_name}: {error}", 'warning')
         return False
 
 
 def _test_ct2_gpu(ct2_variant: str) -> bool:
     try:
         import ctranslate2
-        if not ctranslate2.get_supported_compute_types('cuda'):
+        compute_types = ctranslate2.get_supported_compute_types('cuda')
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        _status(f"   ✗ CTranslate2 GPU check failed: {error}", 'warning')
+        return False
+
+    if not compute_types:
+        _status("   ✗ CTranslate2 reported no supported GPU compute types", 'warning')
+        return False
+
+    if ct2_variant == 'cuda':
+        libraries_loaded = [_can_load_cuda_dll(name) for name in _CUDA_INFERENCE_DLLS]
+        if not all(libraries_loaded):
+            _status("   Check the CUDA 12 cuBLAS installation, even with a newer toolkit.", 'warning')
             return False
-    except Exception:
-        return False
-
-    if ct2_variant != 'cuda':
-        return True
-
-    missing_dlls = [dll_name for dll_name in _CUDA_INFERENCE_DLLS if not _can_load_cuda_dll(dll_name)]
-
-    if missing_dlls:
-        _status(f"   ✗ Missing CUDA libraries: {', '.join(missing_dlls)}", 'warning')
-        return False
+        _status("   ✓ CUDA 12 cuBLAS libraries loaded")
     return True

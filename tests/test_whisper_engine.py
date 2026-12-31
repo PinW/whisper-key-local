@@ -15,12 +15,12 @@ class WhisperEngineTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.snapshot = Path(directory.name)
         self.download = self.enterContext(patch(
-            'src.whisper_key.whisper_engine.download_model', return_value=directory.name
+            'faster_whisper.utils.download_model', return_value=directory.name
         ))
         self.transfer = self.enterContext(patch(
             'src.whisper_key.whisper_engine.download_whisper_model', return_value=directory.name
         ))
-        self.model = self.enterContext(patch('src.whisper_key.whisper_engine.WhisperModel'))
+        self.model = self.enterContext(patch('faster_whisper.WhisperModel'))
 
     def test_cached_startup_and_switch_use_local_paths(self):
         for filename in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.txt'):

@@ -2,8 +2,6 @@ import logging
 import os
 from typing import Optional
 
-from faster_whisper.utils import _MODELS
-
 
 class ModelRegistry:
     DEFAULT_CACHE_PREFIX = "models--Systran--faster-whisper-"
@@ -145,6 +143,8 @@ class ModelDefinition:
 
         if "/" in self.source:
             return "models--" + self.source.replace("/", "--")
+
+        from faster_whisper.utils import _MODELS
 
         if self.source in _MODELS:
             repo = _MODELS[self.source]
