@@ -83,10 +83,13 @@ class UpdateTests(unittest.TestCase):
     def test_parallel_auto_update_releases_model_before_restart(self):
         self.settings.update(check='after_model', mode='auto')
         events = []
+        self.config.config = {'onboarding': {'gpu': 'complete', 'gpu_class': 'amd_rdna2+'}}
+        self.config.get_whisper_config.return_value = {'device': 'cuda'}
+        self.enterContext(patch.object(update_checker, 'restore_amd_wheel', side_effect=lambda: events.append('restore') or True))
         self.close.side_effect = lambda engine: events.append('close')
         self.restart.side_effect = lambda version: events.append('restart')
         main.main()
-        self.assertEqual(events, ['close', 'restart'])
+        self.assertEqual(events, ['restore', 'close', 'restart'])
         self.install.assert_called_once()
         self.prompt.assert_not_called()
 

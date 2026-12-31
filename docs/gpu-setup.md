@@ -73,7 +73,9 @@ Restart Whisper Key and transcribe a short recording. The CUDA version in `nvidi
 
 Automatic setup installs ROCm 7.2 and the official CTranslate2 4.9.5 ROCm wheel for your Python version. A fresh setup downloads about 1.2 GB and uses 3.7 GB on disk. The [wheel mirror](https://github.com/PinW/ctranslate2-rocm-wheels/releases/tag/v4.9.5) serves individual files from the [upstream archive](https://github.com/OpenNMT/CTranslate2/releases/tag/v4.9.5).
 
-**Upgrading an existing installation** — If an update replaces your AMD wheel with the default PyPI wheel, choose “Install CTranslate2 for ROCm” on startup. This downloads about 22 MB and keeps the existing ROCm runtime and precision settings. Skipping uses CPU for that session.
+**Upgrades** — If you already enabled AMD acceleration through setup, the built-in updater restores the matching ROCm wheel before restarting. Upgrades from 0.8.4 and manual pip updates do this during the next launch. No extra restart is needed.
+
+The Python 3.13 wheel is about 22 MB. Whisper Key reuses a compatible ROCm runtime or installs ROCm 7.2 if needed. If installation fails, you can retry, use CPU for this session, or exit.
 
 ### Manual ROCm 7.2 installation
 
