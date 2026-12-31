@@ -1,3 +1,4 @@
+import importlib.metadata
 import subprocess
 import sys
 import sysconfig
@@ -19,8 +20,7 @@ NVIDIA_PACKAGES = [
 ]
 
 _ROCM_72_BASE = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2"
-_CT2_VERSION = "4.9.5"
-_CT2_RDNA2_BASE = f"https://github.com/PinW/ctranslate2-rocm-wheels/releases/download/v{_CT2_VERSION}"
+_CT2_RDNA2_BASE = "https://github.com/PinW/ctranslate2-rocm-wheels/releases/download"
 
 ROCM_72_PACKAGES = [
     f"{_ROCM_72_BASE}/rocm_sdk_core-7.2.0.dev0-py3-none-win_amd64.whl",
@@ -59,28 +59,48 @@ def handle_gpu_failure(error, config_manager):
     print(f"\n{BOLD_GREEN}Falling back to CPU for this session.{RESET}\n")
 
 
-def restore_amd_wheel(whisper_config):
-    if gpu.detect_ct2_variant() == 'rocm':
-        return whisper_config
-
-    has_runtime = gpu.has_compatible_rocm_runtime()
-    details = "Keep your existing ROCm runtime and restart" if has_runtime else "Include ROCm 7.2 (1.2 GB download)"
-    choice = prompt_choice(
-        "Restore AMD acceleration after update",
-        [
-            ("Install CTranslate2 for ROCm", details),
-            ("Skip for now", "Use CPU this session"),
-        ],
+def uses_amd_acceleration(onboarding, whisper_config):
+    return (
+        onboarding.get('gpu') == 'complete'
+        and onboarding.get('gpu_class') == 'amd_rdna2+'
+        and whisper_config['device'] == 'cuda'
     )
-    if choice == INSTALL_GPU:
-        if (has_runtime or _pip_install(ROCM_72_PACKAGES)) and _install_rocm_wheel():
-            restart_or_exit(
-                "AMD acceleration restored. Restarting...",
-                "AMD acceleration restored. Please restart Whisper Key.",
-            )
-        else:
-            print(f"{BOLD_RED}AMD setup failed. Using CPU until the next launch.{RESET}")
-    return {**whisper_config, 'device': 'cpu', 'compute_type': 'int8'}
+
+
+def restore_amd_wheel():
+    if gpu.detect_ct2_variant() == 'rocm':
+        return True
+
+    print("Updating AMD GPU acceleration...")
+    if not gpu.has_compatible_rocm_runtime():
+        print("   Installing ROCm 7.2 (1.2 GB download)...")
+        if not _pip_install(ROCM_72_PACKAGES):
+            return False
+    if not _install_rocm_wheel():
+        return False
+    importlib.invalidate_caches()
+    if gpu.detect_ct2_variant() != 'rocm':
+        print(f"{BOLD_RED}CTranslate2 still lacks ROCm support after installation.{RESET}")
+        return False
+    print(f"{BOLD_GREEN}AMD GPU acceleration updated.{RESET}")
+    return True
+
+
+def ensure_amd_acceleration(whisper_config):
+    while not restore_amd_wheel():
+        choice = prompt_choice(
+            "AMD GPU update failed",
+            [
+                ("Retry installation", ""),
+                ("Use CPU this session", "Keep your GPU settings for next launch"),
+                ("Exit Whisper Key", ""),
+            ],
+        )
+        if choice == USE_CPU:
+            return {**whisper_config, 'device': 'cpu', 'compute_type': 'int8'}
+        if choice != INSTALL_GPU:
+            sys.exit(1)
+    return whisper_config
 
 
 def check_gpu(gpu_class, gpu_name, ct2_works, configured_device, config_manager):
@@ -254,7 +274,8 @@ def _pip_install(packages):
 
 def _install_rocm_wheel():
     abi = _PY_TAG + ('t' if sysconfig.get_config_var('Py_GIL_DISABLED') else '')
-    url = f"{_CT2_RDNA2_BASE}/ctranslate2-{_CT2_VERSION}-{_PY_TAG}-{abi}-win_amd64.whl"
+    version = importlib.metadata.version('ctranslate2')
+    url = f"{_CT2_RDNA2_BASE}/v{version}/ctranslate2-{version}-{_PY_TAG}-{abi}-win_amd64.whl"
     print("   Installing GPU-optimized CTranslate2...")
     result = subprocess.run(
         [sys.executable, "-m", "pip", "install", "--force-reinstall", "--no-deps", url]

@@ -4,6 +4,7 @@ import sys
 import urllib.request
 import urllib.error
 
+from .onboarding import restore_amd_wheel, uses_amd_acceleration
 from .terminal_ui import BOLD_GREEN, BOLD_RED, RESET, prompt_choice
 from .utils import get_version, restart_or_exit
 
@@ -49,7 +50,7 @@ def check_for_updates(config_manager, test_mode=False):
     update_config = config_manager.get_update_config()
 
     if update_config.get('mode') == 'auto':
-        run_update(latest)
+        run_update(latest, config_manager)
         return
 
     choice = prompt_choice("Update available: {} -> {}".format(version, latest), [
@@ -59,20 +60,26 @@ def check_for_updates(config_manager, test_mode=False):
     ])
 
     if choice == UPDATE_NOW:
-        run_update(latest)
+        run_update(latest, config_manager)
     elif choice == ALWAYS_UPDATE:
         config_manager.update_user_setting('update', 'mode', 'auto')
-        run_update(latest)
+        run_update(latest, config_manager)
     else:
         print()
 
 
-def run_update(version):
+def run_update(version, config_manager):
+    update_amd = uses_amd_acceleration(
+        config_manager.config.get('onboarding', {}), config_manager.get_whisper_config()
+    )
     print(f"\n{BOLD_GREEN}Whisper Key {version} available. Downloading and installing update...{RESET}\n")
     result = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "whisper-key-local"])
     if result.returncode != 0:
         print(f"\n{BOLD_RED}Update failed. Please try again later.{RESET}\n")
         return
+
+    if update_amd and not restore_amd_wheel():
+        print(f"{BOLD_RED}AMD GPU update failed. Whisper Key will retry on launch.{RESET}")
 
     restart_or_exit(
         f"\n{BOLD_GREEN}Whisper Key {version} installed. Restarting...{RESET}\n",
