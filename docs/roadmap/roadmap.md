@@ -3,8 +3,6 @@
 
 ## Next
 
-- As a *user* I want **a progress bar for Whisper model downloads** so I can see how much has downloaded and whether the transfer is still moving.
-
 - As a *user* I want **configurable extra hotkeys that stop any recording, paste the transcript, and send a chosen key instead of Enter** so I can intercept Tab during recording and simulate Tab after pasting to queue a message in Codex without interrupting or steering the current conversation.
 
 1. **Upgrade CTranslate2 to [4.8.2](https://github.com/OpenNMT/CTranslate2/releases/tag/v4.8.2)** — update matching ROCm wheels;
@@ -101,6 +99,7 @@
 - As a *user*, I want to see my **transcription history** so I can search through it
 
 ### Recording
+- As a *developer* I want **a [Silero VAD vs. TEN VAD](../research/transcription-engines/2026-12-31-ct2-silero-vs-ten-vad.md) comparison on real recordings** so I can assess missed speech, false triggers, and auto-stop delays.
 - As a *user* I want **hotkey-per-audio-source bindings** so I can quickly switch between microphone input and speaker/system audio capture
 - As a *user*, I want **real-time transcription** so that I can get immediate feedback
 
