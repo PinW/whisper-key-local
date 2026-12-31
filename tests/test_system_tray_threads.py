@@ -120,6 +120,18 @@ class SystemTrayThreadTests(unittest.TestCase):
         self.assertEqual(self.tray.icon.mutations, [('icon', 'recording-image'), ('menu', 'menu')])
         self.tray.logger.error.assert_not_called()
 
+    def test_downloading_replaces_model_submenu_with_disabled_label(self):
+        self.tray.state_manager.get_application_state.return_value = {
+            'model': 'tiny', 'model_loading': True, 'model_downloading': True,
+        }
+        self.tray._audio_source_label = Mock(return_value='Source')
+        self.tray._build_audio_source_menu = Mock(return_value=None)
+        menu = SystemTray._create_menu(self.tray)
+        model_item, = [item for item in menu.items if item.text.startswith('Model:')]
+        self.assertEqual(model_item.text, 'Model: Downloading...')
+        self.assertFalse(model_item.enabled)
+        self.assertIsNone(model_item.submenu)
+
     def test_main_thread_update_runs_immediately(self):
         self.tray.update_state('processing')
         self.assertTrue(self.callbacks.empty())

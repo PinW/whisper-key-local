@@ -42,6 +42,7 @@ def setup_logging(config_manager: ConfigManager):
     root_logger.setLevel(logging.DEBUG)  # Set to lowest level, handlers will filter
     
     root_logger.handlers.clear()
+    logging.getLogger('huggingface_hub').handlers.clear()
     
     formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
     
@@ -59,6 +60,10 @@ def setup_logging(config_manager: ConfigManager):
         console_handler.setLevel(getattr(logging, console_level))
         console_handler.setFormatter(formatter)
         console_handler.addFilter(lambda record: not getattr(record, 'console_handled', False))
+        console_handler.addFilter(lambda record: not (
+            record.name == 'huggingface_hub.utils._http'
+            and 'unauthenticated requests to the HF Hub' in record.getMessage()
+        ))
         root_logger.addHandler(console_handler)
 
 def setup_exception_handler():

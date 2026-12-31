@@ -9,6 +9,8 @@ from faster_whisper import WhisperModel
 from faster_whisper.utils import download_model
 from huggingface_hub.errors import LocalEntryNotFoundError
 
+from .model_download import download_whisper_model
+
 
 class WhisperEngine:
     def __init__(self,
@@ -62,22 +64,19 @@ class WhisperEngine:
             return None
         return str(snapshot)
 
-    def _create_model(self, model_key: str, progress_callback=None):
+    def _create_model(self, model_key: str, on_download=None):
         source = self._get_model_source(model_key)
-        cached_path = self._cached_model_path(source)
-        if progress_callback:
-            progress_callback("Loading cached model..." if cached_path else "Downloading model...")
-        elif not cached_path:
-            print("Downloading model, this may take a few minutes....")
+        model_path = self._cached_model_path(source)
+        if not model_path:
+            if on_download:
+                on_download(True)
+            try:
+                model_path = download_whisper_model(source)
+            finally:
+                if on_download:
+                    on_download(False)
 
-        model = WhisperModel(
-            cached_path or source,
-            device=self.device,
-            compute_type=self.compute_type
-        )
-        if not cached_path and not progress_callback:
-            print("\n")
-        return model
+        return WhisperModel(model_path, device=self.device, compute_type=self.compute_type)
 
     def _load_model(self):
         try:
@@ -93,13 +92,11 @@ class WhisperEngine:
             self.logger.error(f"Failed to load Whisper model: {e}")
             raise
     
-    def _load_model_async(self, new_model_key, progress_callback, on_complete):
+    def _load_model_async(self, new_model_key, on_download, on_complete):
         def _background_loader():
             try:
-                if progress_callback:
-                    progress_callback("Checking model cache...")
                 self.logger.info(f"Loading Whisper model: {new_model_key} (async)")
-                new_model = self._create_model(new_model_key, progress_callback)
+                new_model = self._create_model(new_model_key, on_download)
                 with self._model_lock:
                     if self._closed:
                         return
@@ -197,7 +194,7 @@ class WhisperEngine:
     
     def change_model(self,
                      new_model_key: str,
-                     progress_callback: Optional[Callable[[str], None]] = None,
+                     on_download: Optional[Callable[[bool], None]] = None,
                      on_complete: Optional[Callable[[Optional[Exception]], None]] = None):
         if self._closed:
             return
@@ -206,4 +203,4 @@ class WhisperEngine:
                 on_complete(None)
             return
 
-        self._load_model_async(new_model_key, progress_callback, on_complete)
+        self._load_model_async(new_model_key, on_download, on_complete)

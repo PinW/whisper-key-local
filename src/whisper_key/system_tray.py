@@ -176,7 +176,11 @@ class SystemTray:
             auto_paste_enabled = self.config_manager.get_setting('clipboard', 'auto_paste')
             current_model = app_state['model']
 
-            model_sub_menu_items = self._build_model_menu_items(current_model, is_model_loading)
+            if app_state.get('model_downloading'):
+                model_item = pystray.MenuItem("Model: Downloading...", None, enabled=False)
+            else:
+                model_items = self._build_model_menu_items(current_model, is_model_loading)
+                model_item = pystray.MenuItem(f"Model: {current_model.title()}", pystray.Menu(*model_items))
 
             voice_commands_enabled = self.config_manager.get_setting('voice_commands', 'enabled')
 
@@ -202,7 +206,7 @@ class SystemTray:
                 pystray.MenuItem("Auto-paste", lambda icon, item: self._set_transcription_mode(True), radio=True, checked=lambda item: auto_paste_enabled),
                 pystray.MenuItem("Copy to clipboard", lambda icon, item: self._set_transcription_mode(False), radio=True, checked=lambda item: not auto_paste_enabled),
                 pystray.Menu.SEPARATOR,
-                pystray.MenuItem(f"Model: {current_model.title()}", pystray.Menu(*model_sub_menu_items)),
+                model_item,
             ]
 
             menu_items.extend([

@@ -44,6 +44,7 @@ class StateManager:
 
         self.is_processing = False
         self.is_model_loading = False
+        self.is_model_downloading = False
         self.last_transcription = None
         self._pending_model_change = None
         self._audio_lock = threading.RLock()
@@ -301,6 +302,7 @@ class StateManager:
                 "recording": self.audio_recorder.get_recording_status(),
                 "processing": self.is_processing,
                 "model_loading": self.is_model_loading,
+                "model_downloading": self.is_model_downloading,
                 "model": self.whisper_engine.model_key,
             }
     
@@ -396,6 +398,11 @@ class StateManager:
         self.clipboard_manager.update_auto_paste(value)
 
     def _execute_model_change(self, new_model_key: str):
+        def on_download(downloading):
+            with self._state_lock:
+                self.is_model_downloading = downloading
+            self.system_tray.refresh_menu()
+
         def on_complete(error):
             try:
                 if error is not None:
@@ -415,7 +422,7 @@ class StateManager:
             
             self.whisper_engine.change_model(
                 new_model_key,
-                progress_callback=lambda message: print(f"🔄 {message}"),
+                on_download=on_download,
                 on_complete=on_complete,
             )
             

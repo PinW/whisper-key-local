@@ -25,6 +25,7 @@ dependencies = [
     "pystray>=0.19.5",
     "Pillow>=10.0.0",
     "hf-xet>=1.1.5",
+    "huggingface-hub>=1.5.0",
     "playsound3>=2.0",
     "ten-vad>=1.0.6",
 

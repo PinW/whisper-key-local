@@ -1,0 +1,48 @@
+import sys
+
+from faster_whisper.utils import _MODELS
+from huggingface_hub import snapshot_download
+from huggingface_hub.utils import tqdm
+
+
+def download_whisper_model(source: str) -> str:
+    repo_id = source if "/" in source else _MODELS.get(source)
+    if not repo_id:
+        raise ValueError(f"Unknown Whisper model: {source}")
+
+    progress = None
+
+    class DownloadProgress(tqdm):
+        def __init__(self, *args, **kwargs):
+            nonlocal progress
+            if kwargs.get("unit") != "B":
+                kwargs["disable"] = True
+                super().__init__(*args, **kwargs)
+                return
+            kwargs.update(
+                file=sys.stdout,
+                leave=False,
+                dynamic_ncols=True,
+                bar_format="   {bar:24} {percentage:3.0f}%  {n_fmt}B/{total_fmt}B  {rate_fmt}  ETA {remaining}",
+            )
+            super().__init__(*args, **kwargs)
+            progress = self
+
+        def display(self, *args, **kwargs):
+            if self.total:
+                return super().display(*args, **kwargs)
+
+    print("📥 Downloading model...", flush=True)
+    try:
+        path = snapshot_download(
+            repo_id,
+            allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"],
+            tqdm_class=DownloadProgress,
+        )
+    finally:
+        if progress is not None:
+            progress.close()
+
+    if progress is not None and progress.total:
+        print(f"   ✓ Downloaded {tqdm.format_sizeof(progress.total)}B")
+    return path
