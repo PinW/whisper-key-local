@@ -3,6 +3,9 @@
 
 ## Next
 
+- As a *Windows user* I want **a standard Windows installer built around PyApp** so I can install Whisper Key and launch it from the Start menu.
+  - As a *Windows user* I want to **uninstall Whisper Key from Settings → Apps → Installed apps** so I can remove the app and its bundled dependencies without using PowerShell or keeping the original installer.
+    - As a *Windows user* I want to **optionally remove cached Whisper models during uninstall** so I can reclaim disk space. Leave this unchecked by default, show the space I can free, and warn that other apps may use these models. Keep unrelated Hugging Face models intact.
 - As a *user* I want **configurable extra hotkeys that stop any recording, paste the transcript, and send a chosen key instead of Enter** so I can intercept Tab during recording and simulate Tab after pasting to queue a message in Codex without interrupting or steering the current conversation.
 
 ## Bugs
@@ -109,6 +112,7 @@
   - As a *user* I want **xAI Grok API** so I can use Grok's transcription service
 
 ### Developer Use Cases
+- As a *developer* I want **a gitignored `AGENTS.override.md` that includes `@AGENTS.md`** so I can keep machine-specific setup local while following shared project instructions.
 - As a *developer* I want **project file context** so I can reference files in voice and tag them in chats hands free
 
 ### Agent & API Integration
