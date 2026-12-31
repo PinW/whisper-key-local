@@ -17,6 +17,7 @@ dependencies = [
     "faster-whisper>=1.2.1",
     "ctranslate2==4.9.5",
     "numpy>=1.24.0",
+    "packaging>=23.0",
     "soxr>=0.3.0",
     "sherpa-onnx>=1.11.3",
     "sounddevice>=0.4.6",

@@ -13,27 +13,33 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from .platform import IS_WINDOWS, app, permissions, console
-from .config_manager import ConfigManager
-from .audio_recorder import AudioRecorder
-from .audio_devices import AudioDeviceManager
-from .hotkey_listener import HotkeyListener
-from .whisper_engine import WhisperEngine
-from .voice_activity_detection import VadManager
-from .clipboard_manager import ClipboardManager
-from .state_manager import StateManager
-from .terminal_title import TerminalTitle
-from .text_postprocessor import TextPostProcessor
-from .system_tray import SystemTray
-from .audio_feedback import AudioFeedback
-from .instance_manager import guard_against_multiple_instances
-from .model_registry import ModelRegistry
-from .streaming_manager import StreamingManager
-from .voice_commands import VoiceCommandManager
-from .hardware_detection import detect_and_print as detect_hardware
-from .onboarding import check_gpu, ensure_amd_acceleration, uses_amd_acceleration
-from .update_checker import fetch_latest_version, install_available_update, preview_update, restart_after_update
+from .dependencies import warn_dependency_mismatches
 from .utils import get_user_app_data_path, get_version
+
+try:
+    from .platform import IS_WINDOWS, app, permissions, console
+    from .config_manager import ConfigManager
+    from .audio_recorder import AudioRecorder
+    from .audio_devices import AudioDeviceManager
+    from .hotkey_listener import HotkeyListener
+    from .whisper_engine import WhisperEngine
+    from .voice_activity_detection import VadManager
+    from .clipboard_manager import ClipboardManager
+    from .state_manager import StateManager
+    from .terminal_title import TerminalTitle
+    from .text_postprocessor import TextPostProcessor
+    from .system_tray import SystemTray
+    from .audio_feedback import AudioFeedback
+    from .instance_manager import guard_against_multiple_instances
+    from .model_registry import ModelRegistry
+    from .streaming_manager import StreamingManager
+    from .voice_commands import VoiceCommandManager
+    from .hardware_detection import detect_and_print as detect_hardware
+    from .onboarding import check_gpu, ensure_amd_acceleration, uses_amd_acceleration
+    from .update_checker import fetch_latest_version, install_available_update, preview_update, restart_after_update
+except ImportError:
+    warn_dependency_mismatches()
+    raise
 
 def setup_logging(config_manager: ConfigManager):
     log_config = config_manager.get_logging_config()
@@ -264,6 +270,7 @@ def main():
 
     mode_label = " [TEST]" if args.test else ""
     print(f"Starting Whisper Key [{version}]{mode_label}...")
+    dependency_warning = warn_dependency_mismatches()
     
     shutdown_event = threading.Event()
     setup_signal_handlers(shutdown_event)
@@ -279,6 +286,8 @@ def main():
         setup_logging(config_manager)
         logger = logging.getLogger(__name__)
         setup_exception_handler()
+        if dependency_warning and logger.hasHandlers():
+            logger.warning(dependency_warning, extra={"console_handled": True})
 
         update_check = 'disabled' if args.simulate_update else config_manager.get_update_config()['check']
         if update_check == 'startup':
