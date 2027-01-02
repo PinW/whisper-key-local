@@ -118,9 +118,11 @@ class StateManager:
         self.system_tray.update_state(state)
         self.terminal_title.update_state(state)
 
-    def handle_max_recording_duration_reached(self, audio_data):
-        self.logger.info("Max recording duration reached - starting transcription")
-        self._transcription_pipeline(audio_data, use_auto_enter=False)
+    def handle_max_recording_duration_reached(self):
+        duration = self.audio_recorder.max_duration
+        self.stop_recording(
+            stop_message=f"⏰ Maximum recording duration of {duration}s reached - stopping recording"
+        )
 
     def handle_vad_event(self, event: VadEvent):
         if event == VadEvent.SILENCE_TIMEOUT:
@@ -148,7 +150,7 @@ class StateManager:
     
     def stop_recording(self, use_auto_enter: bool = False, stop_message: Optional[str] = None) -> bool:
         with self._audio_lock:
-            if not self.audio_recorder.is_recording or self._audio_transition:
+            if self._shutting_down or not self.audio_recorder.is_recording or self._audio_transition:
                 return False
             self._audio_transition = True
         try:

@@ -21,7 +21,7 @@ class AudioRecorder:
                  channels: int = 1,
                  dtype: str = "float32",
                  max_duration: int = 30,
-                 on_max_duration_reached: callable = None,
+                 on_max_duration_reached: Callable[[], None] = None,
                  vad_manager = None,
                  streaming_manager = None,
                  on_streaming_result: Callable[[str, bool], None] = None,
@@ -106,7 +106,7 @@ class AudioRecorder:
         self.on_vad_event(event)
 
     def _wait_for_thread_finish(self):
-        if self.recording_thread:
+        if self.recording_thread and self.recording_thread is not threading.current_thread():
             self.recording_thread.join(timeout=self.THREAD_JOIN_TIMEOUT)
             if self.recording_thread.is_alive():
                 self.logger.warning("Recording thread did not exit within timeout")
@@ -232,6 +232,13 @@ class AudioRecorder:
                         break
 
                     sd.sleep(self.RECORDING_SLEEP_INTERVAL)
+                else:
+                    return
+
+            if self.on_max_duration_reached:
+                self.on_max_duration_reached()
+            else:
+                self.is_recording = False
 
         except Exception as e:
             self.logger.error(f"Error during audio recording: {e}", extra={'console_handled': True})
@@ -241,19 +248,10 @@ class AudioRecorder:
                 self.on_recording_error()
     
     def _check_max_duration_exceeded(self) -> bool:
-        if self.max_duration > 0 and self.recording_start_time:
-            elapsed_time = time.time() - self.recording_start_time
-            if elapsed_time >= self.max_duration:
-                self.logger.info(f"Maximum recording duration of {self.max_duration}s reached")
-                print(f"⏰ Maximum recording duration of {self.max_duration}s reached - stopping recording")
-                
-                self.is_recording = False
-                audio_data = self._process_audio_data()
-                
-                if self.on_max_duration_reached:
-                    self.on_max_duration_reached(audio_data)
-                return True
-        return False
+        return (
+            self.max_duration > 0 and self.recording_start_time is not None
+            and time.time() - self.recording_start_time >= self.max_duration
+        )
     
     def get_recording_status(self) -> bool:
         return self.is_recording
