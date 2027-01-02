@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 
 
-@unittest.skipUnless(sys.platform == "win32", "Requires Windows pip launchers")
+@unittest.skipUnless(sys.platform == "win32" and os.getenv("WK_TEST_PIP_UPDATE") == "1",
+                     "Set WK_TEST_PIP_UPDATE=1 to test both Windows launchers in new console windows")
 class WindowsPipUpdateTests(unittest.TestCase):
     def test_installed_launchers_update_and_restart(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
