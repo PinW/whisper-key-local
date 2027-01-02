@@ -194,7 +194,11 @@ class AudioRecorder:
 
             def audio_callback(audio_data, frames, _time, status):
                 if self.is_recording:
-                    self.audio_data.append(audio_data.copy())
+                    if audio_data.shape[1] > 1:
+                        audio_data = audio_data.mean(axis=1, keepdims=True)
+                    else:
+                        audio_data = audio_data.copy()
+                    self.audio_data.append(audio_data)
 
                     if self.continuous_vad and frames == vad_blocksize:
                         if needs_resampling:
