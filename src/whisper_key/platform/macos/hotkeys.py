@@ -10,6 +10,7 @@ from .keycodes import KEY_CODES
 logger = logging.getLogger(__name__)
 
 NSKeyDownMask = 1 << 10
+NSKeyUpMask = 1 << 11
 NSFlagsChangedMask = 1 << 12
 
 MODIFIER_FLAGS = {
@@ -41,13 +42,12 @@ class ModifierStateTracker:
     def __init__(self):
         self.previous_flags = 0
 
-    def update(self, new_flags: int) -> tuple[int, int, int]:
+    def update(self, new_flags: int) -> tuple[int, int]:
         new_flags = new_flags & MODIFIER_MASK
         old_flags = self.previous_flags
         pressed = new_flags & ~old_flags
-        released = old_flags & ~new_flags
         self.previous_flags = new_flags
-        return new_flags, pressed, released
+        return new_flags, pressed
 
     def reset(self):
         self.previous_flags = 0
@@ -94,48 +94,47 @@ def _parse_binding(binding: list) -> ParsedBinding:
     )
 
 
+def _set_active(binding, active):
+    if binding.is_active == active:
+        return
+    binding.is_active = active
+    callback = binding.press_callback if active else binding.release_callback
+    if callback:
+        action = 'press' if active else 'release'
+        logger.debug(f"Hotkey {action}: {binding.original}")
+        try:
+            threading.Thread(target=callback, daemon=True).start()
+        except Exception as error:
+            logger.error(f"Error in {action} callback for {binding.original}: {error}")
+
+
 def _handle_flags_changed(event):
-    new_flags, pressed, released = _state.update(event.modifierFlags())
+    new_flags, pressed = _state.update(event.modifierFlags())
 
     for binding in _bindings:
-        if binding.keycode is not None:
-            continue
-
-        if pressed and new_flags == binding.modifiers:
-            logger.debug(f"Modifier-only hotkey pressed: {binding.original}")
-            binding.is_active = True
-            try:
-                threading.Thread(target=binding.press_callback, daemon=True).start()
-            except Exception as e:
-                logger.error(f"Error in press callback for {binding.original}: {e}")
-
-        elif binding.is_active and (released & binding.modifiers):
-            logger.debug(f"Modifier-only hotkey released: {binding.original}")
-            binding.is_active = False
-            if binding.release_callback:
-                try:
-                    threading.Thread(target=binding.release_callback, daemon=True).start()
-                except Exception as e:
-                    logger.error(f"Error in release callback for {binding.original}: {e}")
+        if binding.is_active and binding.modifiers & ~new_flags:
+            _set_active(binding, False)
+        elif binding.keycode is None and pressed and new_flags == binding.modifiers:
+            _set_active(binding, True)
 
 
 def _handle_key_down(event):
+    if event.isARepeat():
+        return
     current_flags = event.modifierFlags() & MODIFIER_MASK
     key_code = event.keyCode()
 
-    logger.debug(f"KeyDown: keycode={key_code}, flags={current_flags:#x}")
-
     for binding in _bindings:
-        if binding.keycode is None:
-            continue
-
         if key_code == binding.keycode and current_flags == binding.modifiers:
-            logger.debug(f"Traditional hotkey pressed: {binding.original}")
-            try:
-                threading.Thread(target=binding.press_callback, daemon=True).start()
-            except Exception as e:
-                logger.error(f"Error in press callback for {binding.original}: {e}")
+            _set_active(binding, True)
             return
+
+
+def _handle_key_up(event):
+    key_code = event.keyCode()
+    for binding in _bindings:
+        if key_code == binding.keycode:
+            _set_active(binding, False)
 
 
 def _handle_event(event):
@@ -145,6 +144,8 @@ def _handle_event(event):
         _handle_flags_changed(event)
     elif event_type == 10:  # NSKeyDown
         _handle_key_down(event)
+    elif event_type == 11:
+        _handle_key_up(event)
 
 
 def register(bindings: list):
@@ -160,7 +161,7 @@ def start():
     global _monitor
     _state.reset()
 
-    mask = NSKeyDownMask | NSFlagsChangedMask
+    mask = NSKeyDownMask | NSKeyUpMask | NSFlagsChangedMask
     _monitor = NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(mask, _handle_event)
 
     if _monitor is None:
