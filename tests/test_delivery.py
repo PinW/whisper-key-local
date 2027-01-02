@@ -38,14 +38,20 @@ class WindowsDeliveryTests(unittest.TestCase):
                         self.send.assert_called_once()
                         if fallback:
                             self.clipboard.copy.assert_called_once_with('hello')
-                            self.assertEqual(self.output.getvalue(), '❌ Auto-paste failed. Text copied to clipboard.\n'
-                                             '   Press Ctrl+V to paste manually.\n')
+                            self.assertEqual(self.output.getvalue(), '   ✗ Auto-paste failed. Copied to clipboard\n'
+                                             '   [CTRL+V] to paste manually\n')
                         else:
                             if method == 'type':
                                 self.clipboard.copy.assert_not_called()
                             else:
                                 self.clipboard.copy.assert_called_with('original')
-                            self.assertEqual(self.output.getvalue(), '❌ Auto-paste failed.\n')
+                            self.assertEqual(self.output.getvalue(), '   ✗ Auto-paste failed\n')
+
+    def test_manual_paste_hint_uses_configured_hotkey(self):
+        self.config.update(paste_hotkey='shift+insert')
+        self.send.return_value = 0
+        self.assertFalse(self.deliver())
+        self.assertIn('   [SHIFT+INSERT] to paste manually\n', self.output.getvalue())
 
     def test_disabled_fallback_restores_text_even_when_preservation_is_off(self):
         self.config.update(copy_on_failure=False, paste_preserve_clipboard=False)
@@ -58,7 +64,7 @@ class WindowsDeliveryTests(unittest.TestCase):
         self.send.return_value = 0
         self.clipboard.copy.side_effect = OSError('busy')
         self.assertFalse(self.deliver())
-        self.assertEqual(self.output.getvalue(), '❌ Auto-paste failed.\n')
+        self.assertEqual(self.output.getvalue(), '   ✗ Auto-paste failed\n')
 
     def test_enter_failure_does_not_repeat_delivery(self):
         self.send.side_effect = [4, 0]

@@ -99,10 +99,10 @@ class ClipboardManager:
 
     def _report_delivery_failure(self, copied: bool) -> bool:
         if copied:
-            print("❌ Auto-paste failed. Text copied to clipboard.")
-            print(f"   Press {self.paste_hotkey.title()} to paste manually.")
+            print("   ✗ Auto-paste failed. Copied to clipboard")
+            print(f"   [{self.paste_hotkey.upper()}] to paste manually")
         else:
-            print("❌ Auto-paste failed.")
+            print("   ✗ Auto-paste failed")
         return False
 
     def _type_delivery(self, text: str) -> bool:
