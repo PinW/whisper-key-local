@@ -7,7 +7,7 @@ from io import StringIO
 from ruamel.yaml import YAML
 
 from .utils import resolve_asset_path, beautify_hotkey, get_user_app_data_path, get_version
-from .platform import IS_MACOS
+from .platform import IS_MACOS, hotkeys
 
 REPO_URL = "https://github.com/PinW/whisper-key-local"
 
@@ -95,6 +95,7 @@ class ConfigManager:
         
         self.config_path = self._determine_config_path(use_user_settings, config_path)
         
+        self._hotkey_warnings = []
         self.config = self._load_config()
         self._print_config_status()
 
@@ -175,7 +176,7 @@ class ConfigManager:
                 self.logger.info(f"Loaded user configuration from {self.config_path}")
 
                 validated_config = validate_config(resolved_config, default_config, self.logger)
-                self.config = validated_config
+                self._hotkey_warnings = _resolve_hotkey_conflicts(validated_config, self._defaults_baseline['hotkey'])
 
                 return validated_config
 
@@ -235,6 +236,9 @@ class ConfigManager:
                 print(f"   ✓ Voice commands: {display_dir}{os.sep}commands.yaml")
             else:
                 print(f"   ✓ Voice commands: disabled")
+
+        for warning in self._hotkey_warnings:
+            print(f"   ✗ {warning}")
 
     def _display_path(self, path: str) -> str:
         if IS_MACOS:
@@ -420,18 +424,54 @@ def _validate_numeric_range(config, default_config, path, logger, min_val=None, 
         _set_to_default(config, default_config, path, current_value, logger)
 
 
-def _resolve_hotkey_conflicts(config, default_config, stop_key, auto_send_key, recording_hotkey, command_hotkey, logger):
-    if stop_key == auto_send_key:
-        logger.warning(f"   ✗ Auto-send key disabled: '{auto_send_key}' conflicts with stop key")
-        _set_config_value_at_path(config, 'hotkey.auto_send_key', '')
+def _resolve_hotkey_conflicts(config, defaults):
+    keys = config['hotkey']
+    warnings = []
+    actions = {
+        'recording_hotkey': 'recording',
+        'stop_key': 'stop',
+        'auto_send_key': 'auto-send',
+        'cancel_combination': 'cancel',
+    }
+    if config['voice_commands']['enabled']:
+        actions['command_hotkey'] = 'voice commands'
 
-    if stop_key == recording_hotkey:
-        logger.warning(f"   ✗ Stop key '{stop_key}' conflicts with recording hotkey, resetting to default")
-        _set_to_default(config, default_config, 'hotkey.stop_key', stop_key, logger)
+    def conflicts(first, second):
+        if not keys[first] or not keys[second]:
+            return False
+        return hotkeys.combination_id(keys[first]) == hotkeys.combination_id(keys[second])
 
-    if command_hotkey and command_hotkey == recording_hotkey:
-        logger.warning(f"   ✗ Command hotkey disabled: '{command_hotkey}' conflicts with recording hotkey")
-        _set_config_value_at_path(config, 'hotkey.command_hotkey', '')
+    auto_send_conflict = conflicts('stop_key', 'auto_send_key')
+    command_conflict = 'command_hotkey' in actions and conflicts('recording_hotkey', 'command_hotkey')
+
+    if conflicts('recording_hotkey', 'stop_key'):
+        conflict = beautify_hotkey(keys['stop_key'])
+        keys['stop_key'] = defaults['stop_key']
+        if conflicts('recording_hotkey', 'stop_key'):
+            keys['recording_hotkey'] = defaults['recording_hotkey']
+            hint = f"[{beautify_hotkey(keys['recording_hotkey'])}] to start recording"
+        else:
+            hint = f"[{beautify_hotkey(keys['stop_key'])}] to stop recording"
+        warnings.append(f"[{conflict}] assigned to both recording and stop\n   {hint}")
+
+    if auto_send_conflict or conflicts('stop_key', 'auto_send_key'):
+        warnings.append(f"Auto-send disabled. [{beautify_hotkey(keys['auto_send_key'])}] conflicts with stop")
+        keys['auto_send_key'] = ''
+
+    if 'command_hotkey' in actions and (command_conflict or conflicts('recording_hotkey', 'command_hotkey')):
+        warnings.append(f"Command hotkey disabled. [{beautify_hotkey(keys['command_hotkey'])}] conflicts with recording")
+        keys['command_hotkey'] = ''
+
+    assigned = {}
+    for setting, action in actions.items():
+        shortcut = keys[setting]
+        if shortcut:
+            assigned.setdefault(hotkeys.combination_id(shortcut), []).append((shortcut, action))
+    for matches in assigned.values():
+        if len(matches) > 1:
+            labels = ' and '.join(action for _, action in matches)
+            warnings.append(f"[{beautify_hotkey(matches[0][0])}] assigned to {labels}")
+    return warnings
 
 
 def validate_config(config, default_config, logger):
@@ -457,11 +497,5 @@ def validate_config(config, default_config, logger):
     recording_mode = _get_config_value_at_path(config, 'hotkey.recording_mode')
     if recording_mode not in ('toggle', 'push_to_talk'):
         _set_to_default(config, default_config, 'hotkey.recording_mode', recording_mode, logger)
-
-    stop_key = _get_config_value_at_path(config, 'hotkey.stop_key')
-    auto_send_key = _get_config_value_at_path(config, 'hotkey.auto_send_key')
-    recording_hotkey = _get_config_value_at_path(config, 'hotkey.recording_hotkey')
-    command_hotkey = _get_config_value_at_path(config, 'hotkey.command_hotkey')
-    _resolve_hotkey_conflicts(config, default_config, stop_key, auto_send_key, recording_hotkey, command_hotkey, logger)
 
     return config

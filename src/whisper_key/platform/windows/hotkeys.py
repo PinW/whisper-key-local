@@ -15,6 +15,9 @@ def _normalize_hotkey(hotkey_str: str) -> str:
     converted = [KEY_MAP.get(k.strip(), k.strip()) for k in keys]
     return ' + '.join(converted)
 
+def combination_id(hotkey_str: str):
+    return frozenset(_normalize_hotkey(hotkey_str).split(' + '))
+
 def register(bindings: list):
     normalized = []
     for binding in bindings:

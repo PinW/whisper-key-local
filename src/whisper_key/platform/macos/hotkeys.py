@@ -58,7 +58,7 @@ _bindings: list[ParsedBinding] = []
 _state = ModifierStateTracker()
 
 
-def _parse_hotkey_string(hotkey_str: str) -> tuple[int, int | None]:
+def combination_id(hotkey_str: str) -> tuple[int, int | None]:
     parts = [p.strip().lower() for p in hotkey_str.split('+')]
 
     modifiers = 0
@@ -83,7 +83,7 @@ def _parse_binding(binding: list) -> ParsedBinding:
     press_cb = binding[1]
     release_cb = binding[2] if len(binding) > 2 else None
 
-    modifiers, keycode = _parse_hotkey_string(hotkey_str)
+    modifiers, keycode = combination_id(hotkey_str)
 
     return ParsedBinding(
         original=hotkey_str,
