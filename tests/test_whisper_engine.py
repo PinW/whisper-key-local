@@ -4,8 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import numpy as np
 from huggingface_hub.errors import LocalEntryNotFoundError
 
+from src.whisper_key.voice_activity_detection import VadManager
 from src.whisper_key.whisper_engine import WhisperEngine
 
 
@@ -21,6 +23,25 @@ class WhisperEngineTests(unittest.TestCase):
             'src.whisper_key.whisper_engine.download_whisper_model', return_value=directory.name
         ))
         self.model = self.enterContext(patch('faster_whisper.WhisperModel'))
+
+    @patch('src.whisper_key.voice_activity_detection.HAS_TEN_VAD', True)
+    @patch('src.whisper_key.voice_activity_detection.TenVad')
+    def test_silence_precheck_is_independent_of_realtime_detection(self, detector):
+        detector.return_value.process.return_value = (0.0, False)
+        silence = np.zeros(16000, dtype=np.float32)
+        transcribe = self.model.return_value.transcribe
+        transcribe.return_value = ([], Mock(language='en', language_probability=1.0))
+        for precheck in (False, True):
+            for realtime in (False, True):
+                with self.subTest(precheck=precheck, realtime=realtime):
+                    transcribe.reset_mock()
+                    detector.return_value.process.reset_mock()
+                    vad = VadManager(vad_precheck_enabled=precheck, vad_realtime_enabled=realtime)
+                    engine = WhisperEngine(model_key=str(self.snapshot), vad_manager=vad)
+                    self.assertEqual(vad.create_continuous_detector() is not None, realtime)
+                    engine.transcribe_audio(silence)
+                    self.assertEqual(detector.return_value.process.called, precheck)
+                    self.assertEqual(transcribe.call_count, 0 if precheck else 1)
 
     def test_cached_startup_and_switch_use_local_paths(self):
         for filename in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.txt'):

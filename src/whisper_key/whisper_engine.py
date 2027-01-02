@@ -142,7 +142,7 @@ class WhisperEngine:
         
         try:
             speech_detected = True
-            if self.vad_manager and self.vad_manager.is_available():
+            if self.vad_manager and self.vad_manager.vad_precheck_enabled and self.vad_manager.is_available():
                 speech_detected = self.vad_manager.check_audio_for_speech(audio_data)
             
             if not speech_detected:
