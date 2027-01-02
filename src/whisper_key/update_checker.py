@@ -78,9 +78,8 @@ def install_available_update(config_manager, latest, test_mode=False) -> bool:
 
 def run_update(version, config_manager) -> bool:
     if IS_WINDOWS:
-        from .platform.windows.pip_update import start_update
-        if start_update(version):
-            print("Finishing the update in a new window...")
+        from .platform.windows.pip_update import request_update
+        if request_update(version):
             sys.exit(0)
 
     update_amd = uses_amd_acceleration(

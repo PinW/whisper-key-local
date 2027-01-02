@@ -40,8 +40,8 @@ dependencies = [
 ]
 
 [project.scripts]
-whisper-key = "whisper_key.main:main"
-wk = "whisper_key.main:main"
+whisper-key = "whisper_key.cli:main"
+wk = "whisper_key.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

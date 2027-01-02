@@ -10,21 +10,17 @@ from src.whisper_key import main, update_checker
 
 @unittest.skipUnless(update_checker.IS_WINDOWS, 'Requires Windows pip launchers')
 class WindowsLauncherTests(unittest.TestCase):
-    def test_pip_launchers_hand_off_update_before_exit(self):
+    def test_pip_launcher_requests_update_before_exit(self):
+        from src.whisper_key.platform.windows import pip_update
+
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.dict('os.environ', PYAPP=''))
-        self.enterContext(patch('builtins.print'))
-        install = self.enterContext(patch('subprocess.run'))
-        for name in ('wk.exe', 'whisper-key.exe'):
-            launcher = directory / name
-            launcher.touch()
-            with self.subTest(name=name), patch.object(sys, 'argv', [str(launcher)]), patch('subprocess.Popen') as start:
-                with self.assertRaises(SystemExit) as exit_status:
-                    update_checker.run_update('1.0.1', Mock())
-                self.assertEqual(exit_status.exception.code, 0)
-                start.assert_called_once()
-                self.assertEqual(start.call_args.args[0][-2:], [str(launcher.resolve()), '1.0.1'])
-                install.assert_not_called()
+        request = directory / 'update'
+        with patch.object(pip_update, 'update_request', request), patch('subprocess.Popen') as start:
+            with self.assertRaises(SystemExit) as exit_status:
+                update_checker.run_update('1.0.1', Mock())
+            self.assertEqual(exit_status.exception.code, 0)
+            self.assertEqual(request.read_text(), '1.0.1')
+            start.assert_not_called()
 
 
 class UpdateTests(unittest.TestCase):
@@ -51,7 +47,7 @@ class UpdateTests(unittest.TestCase):
         self.install = replace(update_checker.subprocess, 'run')
         if update_checker.IS_WINDOWS:
             from src.whisper_key.platform.windows import pip_update
-            replace(pip_update, 'start_update', return_value=False)
+            replace(pip_update, 'request_update', return_value=False)
         self.install.return_value.returncode = 0
         self.restart = replace(main, 'restart_after_update')
         self.load = replace(main, 'setup_whisper_engine')
