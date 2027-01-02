@@ -41,13 +41,13 @@ class ModifierStateTracker:
     def __init__(self):
         self.previous_flags = 0
 
-    def update(self, new_flags: int) -> tuple[int, int, int, int]:
+    def update(self, new_flags: int) -> tuple[int, int, int]:
         new_flags = new_flags & MODIFIER_MASK
         old_flags = self.previous_flags
         pressed = new_flags & ~old_flags
         released = old_flags & ~new_flags
         self.previous_flags = new_flags
-        return old_flags, new_flags, pressed, released
+        return new_flags, pressed, released
 
     def reset(self):
         self.previous_flags = 0
@@ -95,13 +95,13 @@ def _parse_binding(binding: list) -> ParsedBinding:
 
 
 def _handle_flags_changed(event):
-    old_flags, new_flags, pressed, released = _state.update(event.modifierFlags())
+    new_flags, pressed, released = _state.update(event.modifierFlags())
 
     for binding in _bindings:
         if binding.keycode is not None:
             continue
 
-        if new_flags == binding.modifiers and old_flags != binding.modifiers:
+        if pressed and new_flags == binding.modifiers:
             logger.debug(f"Modifier-only hotkey pressed: {binding.original}")
             binding.is_active = True
             try:

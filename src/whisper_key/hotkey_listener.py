@@ -74,6 +74,7 @@ class HotkeyListener:
                 hotkey_configs.append({
                     'combination': self.command_hotkey,
                     'callback': self._command_hotkey_pressed,
+                    'release_callback': self._arm_keys_on_release,
                     'name': 'command'
                 })
 
