@@ -13,10 +13,11 @@ class ClipboardManager:
                  paste_clipboard_restore_delay,
                  type_also_copy_to_clipboard, type_auto_enter_delay,
                  type_auto_enter_delay_per_100_chars,
-                 macos_key_simulation_delay):
+                 macos_key_simulation_delay, copy_on_failure=True):
         self.logger = logging.getLogger(__name__)
         self.auto_paste = auto_paste
         self.delivery_method = keyboard.validate_delivery_method(delivery_method)
+        self.copy_on_failure = copy_on_failure
         self.paste_hotkey = paste_hotkey
         self.paste_keys = parse_hotkey(paste_hotkey)
         self.paste_pre_paste_delay = paste_pre_paste_delay
@@ -96,40 +97,55 @@ class ClipboardManager:
             self.logger.error(f"Failed to clear clipboard: {e}")
             return False
 
+    def _report_delivery_failure(self, copied: bool) -> bool:
+        if copied:
+            print("❌ Auto-paste failed. Text copied to clipboard.")
+            print(f"   Press {self.paste_hotkey.title()} to paste manually.")
+        else:
+            print("❌ Auto-paste failed.")
+        return False
+
     def _type_delivery(self, text: str) -> bool:
         try:
             keyboard.type_text(text)
-            if self.type_also_copy_to_clipboard:
-                pyperclip.copy(text)
-            print(f"   ✓ Auto-pasted via text injection")
-            return True
-        except Exception as e:
-            self.logger.error(f"Failed to inject text: {e}")
-            return False
+        except Exception as error:
+            self.logger.error(f"Failed to inject text: {error}", extra={'console_handled': True})
+            return self._report_delivery_failure(self.copy_on_failure and self.copy_text(text))
+
+        print("   ✓ Auto-pasted via text injection")
+        if self.type_also_copy_to_clipboard:
+            return self.copy_text(text)
+        return True
 
     def _clipboard_paste(self, text: str) -> bool:
-        try:
-            original_content = None
-            if self.paste_preserve_clipboard:
+        original_content = None
+        if self.paste_preserve_clipboard or not self.copy_on_failure:
+            try:
                 original_content = pyperclip.paste()
+            except Exception as error:
+                self.logger.error(f"Failed to read clipboard: {error}", extra={'console_handled': True})
+                return self._report_delivery_failure(False)
 
-            if not self.copy_text(text):
-                return False
+        if not self.copy_text(text):
+            return self._report_delivery_failure(False)
 
+        try:
             time.sleep(self.paste_pre_paste_delay)
             keyboard.send_hotkey(*self.paste_keys)
+        except Exception as error:
+            self.logger.error(f"Failed to simulate paste: {error}", extra={'console_handled': True})
+            if not self.copy_on_failure:
+                try:
+                    pyperclip.copy(original_content)
+                except Exception as restore_error:
+                    self.logger.error(f"Failed to restore clipboard: {restore_error}")
+            return self._report_delivery_failure(self.copy_on_failure)
 
-            print(f"   ✓ Auto-pasted via key simulation")
-
-            if original_content is not None:
-                time.sleep(self.paste_clipboard_restore_delay)
-                pyperclip.copy(original_content)
-
-            return True
-
-        except Exception as e:
-            self.logger.error(f"Failed to simulate paste keypress: {e}")
-            return False
+        print("   ✓ Auto-pasted via key simulation")
+        if self.paste_preserve_clipboard:
+            time.sleep(self.paste_clipboard_restore_delay)
+            pyperclip.copy(original_content)
+        return True
 
     def execute_delivery(self, text: str) -> bool:
         if self.delivery_method == "type":

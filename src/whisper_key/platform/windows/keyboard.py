@@ -108,7 +108,9 @@ def _make_unicode_input(char_code, flags=0):
 def _send(inputs):
     n = len(inputs)
     array = (INPUT * n)(*inputs)
-    user32.SendInput(n, array, ctypes.sizeof(INPUT))
+    sent = user32.SendInput(n, array, ctypes.sizeof(INPUT))
+    if sent != n:
+        raise OSError(f"Windows accepted {sent} of {n} keyboard events")
 
 
 def validate_delivery_method(method: str) -> str:
@@ -127,12 +129,14 @@ def send_key(key: str):
 
 
 def send_hotkey(*keys: str):
+    if not keys:
+        raise ValueError("Empty hotkey")
     down = []
     up = []
     for key in keys:
-        vk = VK_MAP.get(key.lower())
+        vk = VK_MAP.get(key.strip().lower())
         if vk is None:
-            continue
+            raise ValueError(f"Unknown key: {key}")
         down.append(_make_vk_input(vk))
         up.insert(0, _make_vk_input(vk, KEYEVENTF_KEYUP))
     _send(down + up)

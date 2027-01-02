@@ -102,7 +102,8 @@ class VoiceCommandManager:
     def _deliver_text(self, text: str, trigger: str, use_auto_enter: bool = False):
         try:
             if self.clipboard_manager:
-                self.clipboard_manager.deliver_transcription(text, use_auto_enter)
+                if not self.clipboard_manager.deliver_transcription(text, use_auto_enter):
+                    return
                 if self.log_transcriptions:
                     self.logger.info(f"Delivered text '{trigger}': {text}")
                 else:

@@ -134,6 +134,7 @@ Delete this file and restart app to reset to defaults.
 | **Clipboard** |||
 | `clipboard.auto_paste` | `true` | false = clipboard only |
 | `clipboard.delivery_method` | `paste` | paste (Ctrl+V) or type (direct injection) |
+| `clipboard.copy_on_failure` | `true` | Keep text on the clipboard for manual paste if simulated paste or typing fails |
 | `clipboard.paste_hotkey` | `ctrl+v` / `cmd+v` | Paste key simulation |
 | `clipboard.paste_pre_paste_delay` | `0.05` | Delay after copy, before paste hotkey (seconds) |
 | `clipboard.paste_preserve_clipboard` | `true` | Restore clipboard after paste |

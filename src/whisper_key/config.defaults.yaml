@@ -231,6 +231,9 @@ clipboard: # Clipboard Behavior
     #     Avoids clipboard manipulation and sends keys individually
     delivery_method: "paste"
 
+    # Keep text on the clipboard if simulated paste or typing fails
+    copy_on_failure: true
+
     # Key combination to simulate paste (only used when delivery_method is "paste")
     # Format: modifier+key (use lowercase)
     # Examples:

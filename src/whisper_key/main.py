@@ -146,6 +146,7 @@ def setup_clipboard_manager(clipboard_config):
     return ClipboardManager(
         auto_paste=clipboard_config['auto_paste'],
         delivery_method=clipboard_config['delivery_method'],
+        copy_on_failure=clipboard_config['copy_on_failure'],
         paste_hotkey=clipboard_config['paste_hotkey'],
         paste_pre_paste_delay=clipboard_config['paste_pre_paste_delay'],
         paste_preserve_clipboard=clipboard_config['paste_preserve_clipboard'],
