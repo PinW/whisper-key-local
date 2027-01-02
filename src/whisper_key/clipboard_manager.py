@@ -4,7 +4,7 @@ from typing import Optional
 
 import pyperclip
 
-from .platform import keyboard
+from .platform import clipboard, keyboard
 from .utils import parse_hotkey
 
 class ClipboardManager:
@@ -117,6 +117,24 @@ class ClipboardManager:
             return self.copy_text(text)
         return True
 
+    def _clipboard_change_count(self):
+        try:
+            return clipboard.change_count()
+        except Exception as error:
+            self.logger.debug(f"Could not check clipboard changes: {error}")
+            return None
+
+    def _restore_clipboard(self, original_content, copy_count) -> bool:
+        if copy_count is None or self._clipboard_change_count() != copy_count:
+            return True
+        try:
+            pyperclip.copy(original_content)
+            return True
+        except Exception as error:
+            self.logger.error(f"Failed to restore clipboard: {error}", extra={'console_handled': True})
+            print("   ✗ Could not restore clipboard")
+            return False
+
     def _clipboard_paste(self, text: str) -> bool:
         original_content = None
         if self.paste_preserve_clipboard or not self.copy_on_failure:
@@ -129,22 +147,20 @@ class ClipboardManager:
         if not self.copy_text(text):
             return self._report_delivery_failure(False)
 
+        copy_count = self._clipboard_change_count() if original_content is not None else None
         try:
             time.sleep(self.paste_pre_paste_delay)
             keyboard.send_hotkey(*self.paste_keys)
         except Exception as error:
             self.logger.error(f"Failed to simulate paste: {error}", extra={'console_handled': True})
             if not self.copy_on_failure:
-                try:
-                    pyperclip.copy(original_content)
-                except Exception as restore_error:
-                    self.logger.error(f"Failed to restore clipboard: {restore_error}")
+                self._restore_clipboard(original_content, copy_count)
             return self._report_delivery_failure(self.copy_on_failure)
 
         print("   ✓ Auto-pasted via key simulation")
         if self.paste_preserve_clipboard:
             time.sleep(self.paste_clipboard_restore_delay)
-            pyperclip.copy(original_content)
+            return self._restore_clipboard(original_content, copy_count)
         return True
 
     def execute_delivery(self, text: str) -> bool:

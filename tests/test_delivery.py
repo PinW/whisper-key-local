@@ -18,6 +18,7 @@ class WindowsDeliveryTests(unittest.TestCase):
         self.send = self.enterContext(patch.object(keyboard.user32, 'SendInput'))
         self.clipboard = self.enterContext(patch('src.whisper_key.clipboard_manager.pyperclip'))
         self.clipboard.paste.return_value = 'original'
+        self.sequence = self.enterContext(patch('win32clipboard.GetClipboardSequenceNumber', return_value=42))
 
     def deliver(self):
         manager = setup_clipboard_manager(self.config)
@@ -79,3 +80,30 @@ class WindowsDeliveryTests(unittest.TestCase):
         self.assertTrue(self.deliver())
         self.clipboard.copy.assert_called_with('original')
         self.assertIn('Text submitted', self.output.getvalue())
+
+    def test_new_copy_during_restore_delay_is_kept_silently(self):
+        self.sequence.side_effect = [42, 43]
+        self.send.side_effect = [4, 2]
+        self.assertTrue(self.deliver())
+        self.clipboard.copy.assert_called_once_with('hello')
+        self.assertNotIn('clipboard', self.output.getvalue())
+
+    def test_failed_paste_does_not_overwrite_new_copy(self):
+        self.config.update(copy_on_failure=False)
+        self.sequence.side_effect = [42, 43]
+        self.send.return_value = 0
+        self.assertFalse(self.deliver())
+        self.clipboard.copy.assert_called_once_with('hello')
+
+    def test_unavailable_change_count_skips_restore(self):
+        self.sequence.return_value = 0
+        self.send.side_effect = [4, 2]
+        self.assertTrue(self.deliver())
+        self.clipboard.copy.assert_called_once_with('hello')
+
+    def test_restore_error_is_reported_once(self):
+        self.clipboard.copy.side_effect = [None, OSError('busy')]
+        self.send.return_value = 4
+        self.assertFalse(self.deliver())
+        self.send.assert_called_once()
+        self.assertEqual(self.output.getvalue().count('   ✗ Could not restore clipboard\n'), 1)

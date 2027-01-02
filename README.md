@@ -137,7 +137,7 @@ Delete this file and restart app to reset to defaults.
 | `clipboard.copy_on_failure` | `true` | Keep text on the clipboard for manual paste if simulated paste or typing fails |
 | `clipboard.paste_hotkey` | `ctrl+v` / `cmd+v` | Paste key simulation |
 | `clipboard.paste_pre_paste_delay` | `0.05` | Delay after copy, before paste hotkey (seconds) |
-| `clipboard.paste_preserve_clipboard` | `true` | Restore clipboard after paste |
+| `clipboard.paste_preserve_clipboard` | `true` | Restore previous text unless the clipboard changed during paste |
 | `clipboard.paste_clipboard_restore_delay` | `0.5` | Delay before clipboard restore (seconds) |
 | `clipboard.type_also_copy_to_clipboard` | `false` | Also copy to clipboard in type mode |
 | `clipboard.type_auto_enter_delay` | `0.15` | Delay before ENTER after typing (seconds) |

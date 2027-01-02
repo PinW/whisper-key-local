@@ -246,7 +246,7 @@ clipboard: # Clipboard Behavior
     # Lets clipboard listeners (e.g. Windows Clipboard History) finish reading
     paste_pre_paste_delay: 0.05
 
-    # Restore original clipboard contents after delivery (paste mode)
+    # Restore previous text unless the clipboard changed during paste
     paste_preserve_clipboard: true
 
     # Delay before clipboard restore (seconds, paste mode)
