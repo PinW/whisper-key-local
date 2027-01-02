@@ -1,6 +1,10 @@
 import logging
 import os
+from pathlib import Path
 from typing import Optional
+
+from huggingface_hub import constants, snapshot_download
+from huggingface_hub.errors import LocalEntryNotFoundError
 
 
 class ModelRegistry:
@@ -41,10 +45,7 @@ class ModelRegistry:
         return ["official", "custom"]
 
     def get_hf_cache_path(self) -> str:
-        userprofile = os.environ.get('USERPROFILE')
-        if userprofile:
-            return os.path.join(userprofile, '.cache', 'huggingface', 'hub')
-        return os.path.join(os.path.expanduser('~'), '.cache', 'huggingface', 'hub')
+        return str(Path(constants.HF_HUB_CACHE).expanduser().resolve())
 
     def is_model_cached(self, key: str) -> bool:
         model = self.get_model(key)
@@ -55,67 +56,36 @@ class ModelRegistry:
             return False
         return os.path.exists(os.path.join(self.get_hf_cache_path(), cache_folder))
 
-    def _is_streaming_model_cached(self, key: str) -> bool:
-        model = self.streaming_models.get(key)
-        if not model or not model.files:
-            return False
-
-        snapshot_path = self._get_streaming_snapshot_path(key)
-        if not snapshot_path:
-            return False
-
-        for file_path in model.files.values():
-            if not os.path.exists(os.path.join(snapshot_path, file_path)):
-                return False
-        return True
-
-    def _get_streaming_snapshot_path(self, key: str) -> Optional[str]:
-        model = self.streaming_models.get(key)
-        if not model:
-            return None
-
-        model_dir = os.path.join(self.get_hf_cache_path(), model.cache_folder)
-        snapshots_dir = os.path.join(model_dir, 'snapshots')
-
-        if not os.path.exists(snapshots_dir):
-            return None
-
-        snapshots = os.listdir(snapshots_dir)
-        if not snapshots:
-            return None
-
-        return os.path.join(snapshots_dir, snapshots[0])
-
     def get_streaming_model_path(self, key: str) -> Optional[tuple]:
         model = self.streaming_models.get(key)
-        if not model:
+        if not model or not model.files:
             return None
 
-        if not self._is_streaming_model_cached(key):
-            if not self.download_streaming_model(key):
-                return None
-
-        snapshot_path = self._get_streaming_snapshot_path(key)
-        if not snapshot_path:
-            return None
-
-        return snapshot_path, model.files
-
-    def download_streaming_model(self, key: str) -> bool:
-        model = self.streaming_models.get(key)
-        if not model:
-            return False
+        def complete(folder):
+            return all((Path(folder) / filename).is_file() for filename in model.files.values())
 
         try:
-            from huggingface_hub import snapshot_download
-            self.logger.info(f"Downloading streaming model: {model.source}")
-            print(f"   Downloading streaming model: {model.label}...")
-            snapshot_download(repo_id=model.source)
-            self.logger.info(f"Streaming model downloaded: {model.source}")
-            return True
-        except Exception as e:
-            self.logger.error(f"Failed to download streaming model {model.source}: {e}")
-            return False
+            if model.is_local_path:
+                folder = model.source
+            else:
+                try:
+                    folder = snapshot_download(repo_id=model.source, local_files_only=True)
+                except LocalEntryNotFoundError:
+                    folder = None
+
+                if folder and complete(folder):
+                    return folder, model.files
+
+                print(f"   Downloading streaming model: {model.label}...")
+                folder = snapshot_download(repo_id=model.source, allow_patterns=list(model.files.values()))
+
+            if not complete(folder):
+                self.logger.warning(f"Streaming model files missing: {model.source}")
+                return None
+            return folder, model.files
+        except Exception as error:
+            self.logger.error(f"Could not load streaming model {model.source}: {error}")
+            return None
 
 
 class ModelDefinition:
