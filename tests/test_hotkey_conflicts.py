@@ -43,11 +43,11 @@ class HotkeyConflictTests(unittest.TestCase):
                 keys, output = self.load(f'hotkey:\n  recording_hotkey: f8\n  stop_key: f8\n  auto_send_key: {stop}\n')
                 self.assertEqual(keys['stop_key'], stop)
                 self.assertEqual(keys['auto_send_key'], '')
-                self.assertIn(f'   [{stop.upper()}] to stop recording', output)
+                self.assertIn(f'\n     Defaulting to [{stop.upper()}] to stop recording', output)
                 keys, output = self.load(f'hotkey:\n  recording_hotkey: {stop}\n')
                 self.assertEqual(keys['recording_hotkey'], record)
                 self.assertEqual(keys['stop_key'], stop)
-                self.assertIn(f'   [{record.upper()}] to start recording', output)
+                self.assertIn(f'\n     Defaulting to [{record.upper()}] to start recording', output)
 
     def test_aliases_and_reordered_modifiers_match(self):
         keys, output = self.load('hotkey:\n  recording_hotkey: ctrl+shift\n  command_hotkey: Shift + Control\n')

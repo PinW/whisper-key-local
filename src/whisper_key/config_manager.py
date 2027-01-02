@@ -452,7 +452,7 @@ def _resolve_hotkey_conflicts(config, defaults):
             hint = f"[{beautify_hotkey(keys['recording_hotkey'])}] to start recording"
         else:
             hint = f"[{beautify_hotkey(keys['stop_key'])}] to stop recording"
-        warnings.append(f"[{conflict}] assigned to both recording and stop\n   {hint}")
+        warnings.append(f"[{conflict}] assigned to both recording and stop\n     Defaulting to {hint}")
 
     if auto_send_conflict or conflicts('stop_key', 'auto_send_key'):
         warnings.append(f"Auto-send disabled. [{beautify_hotkey(keys['auto_send_key'])}] conflicts with stop")
