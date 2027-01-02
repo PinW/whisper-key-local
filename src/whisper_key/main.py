@@ -176,9 +176,10 @@ def setup_voice_commands(voice_commands_config, clipboard_manager, log_transcrip
         log_transcriptions=log_transcriptions
     )
 
-def setup_system_tray(tray_config, config_manager, state_manager, model_registry, console_config=None):
+def setup_system_tray(tray_config, config_manager, state_manager, model_registry, on_exit, console_config=None):
     return SystemTray(
         state_manager=state_manager,
+        on_exit=on_exit,
         tray_config=tray_config,
         config_manager=config_manager,
         model_registry=model_registry,
@@ -363,7 +364,10 @@ def main():
             audio_devices=audio_devices,
         )
         audio_recorder = setup_audio_recorder(audio_config, state_manager, vad_manager, streaming_manager, audio_devices)
-        system_tray = setup_system_tray(tray_config, config_manager, state_manager, model_registry, console_config)
+        system_tray = setup_system_tray(
+            tray_config, config_manager, state_manager, model_registry,
+            on_exit=shutdown_event.set, console_config=console_config,
+        )
         state_manager.attach_components(audio_recorder, system_tray)
         
         hotkey_listener = setup_hotkey_listener(hotkey_config, state_manager, voice_commands_config['enabled'])

@@ -1,7 +1,6 @@
 import logging
 import os
-import signal
-from typing import Optional, TYPE_CHECKING
+from typing import Callable, Optional, TYPE_CHECKING
 from pathlib import Path
 
 from .utils import open_file
@@ -23,12 +22,14 @@ if TYPE_CHECKING:
 class SystemTray:
     def __init__(self,
                  state_manager: 'StateManager',
+                 on_exit: Callable[[], None],
                  tray_config: dict = None,
                  config_manager: Optional['ConfigManager'] = None,
                  model_registry = None,
                  console_config: dict = None):
 
         self.state_manager = state_manager
+        self.on_exit = on_exit
         self.tray_config = tray_config or {}
         self.config_manager = config_manager
         self.model_registry = model_registry
@@ -314,8 +315,8 @@ class SystemTray:
             console.hide()
         console.start_minimize_monitor(console.hide)
 
-    def _quit_application_from_tray(self, icon=None, item=None):        
-        os.kill(os.getpid(), signal.SIGINT)
+    def _quit_application_from_tray(self, icon=None, item=None):
+        self.on_exit()
     
     def update_state(self, new_state: str):
         if not TRAY_AVAILABLE or not self.is_running:
