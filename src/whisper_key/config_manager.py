@@ -25,6 +25,9 @@ def _build_settings_header():
 
 EXTENSIBLE_PATHS = {'whisper.models', 'streaming.models', 'post_processing.corrections'}
 
+class UserSettingsError(Exception):
+    pass
+
 def deep_merge_config(default_config: Dict[str, Any],
                       user_config: Dict[str, Any]) -> Dict[str, Any]:
 
@@ -113,7 +116,7 @@ class ConfigManager:
             os.makedirs(user_settings_dir, exist_ok=True)
 
         if not os.path.exists(self.user_settings_path):
-            with open(self.user_settings_path, 'w', encoding='utf-8') as f:
+            with open(self.user_settings_path, 'x', encoding='utf-8') as f:
                 f.write(_build_settings_header())
             self.logger.info(f"Created user settings at {self.user_settings_path}")
     
@@ -148,15 +151,19 @@ class ConfigManager:
         )
 
         if self.use_user_settings:
-            self._ensure_user_settings_exist()
-
             try:
+                self._ensure_user_settings_exist()
                 yaml = YAML()
                 with open(self.config_path, 'r', encoding='utf-8') as file:
                     user_config = yaml.load(file)
 
                 if user_config is None:
                     user_config = {}
+                if not isinstance(user_config, dict):
+                    raise ValueError("Expected settings in key: value format.")
+                for section, values in user_config.items():
+                    if isinstance(default_config.get(section), dict) and not isinstance(values, dict):
+                        raise ValueError(f"Expected key: value settings under '{section}'.")
 
                 audio_config = user_config.get('audio', {})
                 if 'source' not in audio_config and audio_config.get('input_device') is not None:
@@ -172,12 +179,13 @@ class ConfigManager:
 
                 return validated_config
 
-            except Exception as e:
-                if "YAML" in str(e):
-                    self.logger.error(f"Error parsing user YAML config: {e}")
-                else:
-                    self.logger.error(f"Error loading user config file: {e}")
-                print(f"   ✗ Error loading user settings, using defaults: {e}")
+            except Exception as error:
+                location = self._display_path(self.config_path)
+                mark = getattr(error, 'problem_mark', None)
+                detail = getattr(error, 'problem', None) or str(error)
+                if mark is not None:
+                    detail = f"Line {mark.line + 1}, column {mark.column + 1}: {detail}"
+                raise UserSettingsError(f"Could not load {location}\n{detail}") from error
 
         self.logger.info(f"Using default configuration from {self.default_config_path}")
         return _resolve_platform_values(default_config)

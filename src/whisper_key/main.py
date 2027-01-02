@@ -18,7 +18,8 @@ from .utils import get_user_app_data_path, get_version
 
 try:
     from .platform import IS_WINDOWS, app, permissions, console
-    from .config_manager import ConfigManager
+    from .config_manager import ConfigManager, UserSettingsError
+    from .terminal_ui import print_error
     from .audio_recorder import AudioRecorder
     from .audio_devices import AudioDeviceManager
     from .hotkey_listener import HotkeyListener
@@ -278,13 +279,12 @@ def main():
     hotkey_listener = None
     state_manager = None
     whisper_engine = None
-    logger = None
+    logger = logging.getLogger(__name__)
     
     try:
         config_manager = ConfigManager()
         terminal_title = setup_terminal_title(config_manager.get_terminal_title_config())
         setup_logging(config_manager)
-        logger = logging.getLogger(__name__)
         setup_exception_handler()
         if dependency_warning and logger.hasHandlers():
             logger.warning(dependency_warning, extra={"console_handled": True})
@@ -386,6 +386,14 @@ def main():
 
         app.run_event_loop(shutdown_event, state_manager.refresh_audio_devices)
             
+    except UserSettingsError as error:
+        print_error(str(error))
+        print("Fix the settings file and restart Whisper Key.", flush=True)
+        if console.owns_console():
+            print("Press any key to close...", end="", flush=True)
+            app.getch()
+        sys.exit(1)
+
     except KeyboardInterrupt:
         logger.info("Application shutting down...")
         print("\nShutting down application...")
